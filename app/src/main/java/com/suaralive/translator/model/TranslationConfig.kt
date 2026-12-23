@@ -30,6 +30,7 @@ data class LanguageOption(
 object SupportedOptions {
     val languages = listOf(
         LanguageOption("id", "Bahasa Indonesia", "ID"),
+        LanguageOption("id-slang", "Indonesian Slang (Gaul)", "SLANG"),
         LanguageOption("en", "English", "EN"),
         LanguageOption("ja", "日本語 (Japanese)", "JA"),
         LanguageOption("ko", "한국어 (Korean)", "KO"),
@@ -44,6 +45,7 @@ data class TranslationSettings(
     val apiKey: String = "",
     val targetLanguageCode: String = "id",
     val echoTargetLanguage: Boolean = false,
+    val englishArabicOnly: Boolean = false,
     val systemInstruction: String = "Terjemahkan secepat, sesingkat, dan sealami mungkin untuk subtitle real-time.",
     val audioSourceMode: AudioSourceMode = AudioSourceMode.INTERNAL_AUDIO,
     val showOriginalText: Boolean = true,

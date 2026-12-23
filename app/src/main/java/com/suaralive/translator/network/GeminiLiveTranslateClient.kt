@@ -103,8 +103,11 @@ class GeminiLiveTranslateClient(
     }
 
     private fun buildSetupJson(): JSONObject {
+        val isSlang = settings.targetLanguageCode.equals("id-slang", ignoreCase = true)
+        val apiTargetCode = if (isSlang) "id" else settings.targetLanguageCode
+
         val translationConfig = JSONObject()
-            .put("targetLanguageCode", settings.targetLanguageCode)
+            .put("targetLanguageCode", apiTargetCode)
             .put("echoTargetLanguage", settings.echoTargetLanguage)
 
         val generationConfig = JSONObject()
@@ -117,13 +120,28 @@ class GeminiLiveTranslateClient(
             .put("outputAudioTranscription", JSONObject())
             .put("generationConfig", generationConfig)
 
+        val instructionParts = mutableListOf<String>()
         if (settings.systemInstruction.isNotBlank()) {
+            instructionParts.add(settings.systemInstruction.trim())
+        }
+        if (isSlang) {
+            instructionParts.add(
+                "Gunakan bahasa gaul Indonesia (Indonesian slang) yang santai, natural, dan kekinian seperti percakapan sehari-hari anak muda (contoh: gue/lo, banget, nggak, bikin, kayak, santai). Jangan kaku atau baku."
+            )
+        }
+        if (settings.englishArabicOnly) {
+            instructionParts.add(
+                "Mode latensi rendah: fokus dan terjemahkan HANYA ucapan berbahasa Inggris (English) dan Bahasa Arab (Arabic). Abaikan bahasa lain untuk meminimalkan jeda."
+            )
+        }
+        val finalInstruction = instructionParts.joinToString(" ")
+        if (finalInstruction.isNotBlank()) {
             setup.put(
                 "systemInstruction",
                 JSONObject().put(
                     "parts",
                     JSONArray().put(
-                        JSONObject().put("text", settings.systemInstruction)
+                        JSONObject().put("text", finalInstruction)
                     )
                 )
             )

@@ -30,7 +30,7 @@ class FloatingOverlayManager(
     private val context: Context,
     private val onStartStopClicked: () -> Unit,
     private val onTargetLanguageChanged: (String) -> Unit,
-    private val onSettingsChanged: (Boolean, Float, Float, SubtitleFontFamily) -> Unit,
+    private val onSettingsChanged: (Boolean, Boolean, Float, Float, SubtitleFontFamily) -> Unit,
     private val onCloseRequested: () -> Unit
 ) {
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -45,6 +45,7 @@ class FloatingOverlayManager(
     private var settingsPanel: LinearLayout? = null
     private var isSettingsOpen = false
     private var echoToggleBtn: TextView? = null
+    private var enArToggleBtn: TextView? = null
     private var opacityLabelTv: TextView? = null
     private var fontSizeLabelTv: TextView? = null
     private var fontChipRow: LinearLayout? = null
@@ -59,6 +60,7 @@ class FloatingOverlayManager(
     private var isTranslating = false
     private var showOriginal = true
     private var echoTarget = false
+    private var enArOnly = false
     private var opacity = 0.86f
     private var fontSizeSp = 15f
     private var fontFamily = SubtitleFontFamily.SANS
@@ -70,6 +72,7 @@ class FloatingOverlayManager(
         fontFamily: SubtitleFontFamily,
         showOriginal: Boolean,
         echoTarget: Boolean,
+        enArOnly: Boolean,
         langCode: String,
         translating: Boolean
     ) {
@@ -79,6 +82,7 @@ class FloatingOverlayManager(
             this.fontFamily = fontFamily
             this.showOriginal = showOriginal
             this.echoTarget = echoTarget
+            this.enArOnly = enArOnly
             this.currentLangCode = langCode.uppercase()
             this.isTranslating = translating
 
@@ -484,7 +488,7 @@ class FloatingOverlayManager(
             setOnClickListener {
                 echoTarget = !echoTarget
                 updateEchoButtonStyle()
-                onSettingsChanged(echoTarget, opacity, fontSizeSp, fontFamily)
+                onSettingsChanged(echoTarget, enArOnly, opacity, fontSizeSp, fontFamily)
             }
         }
         echoToggleBtn = echoBtn
@@ -492,6 +496,37 @@ class FloatingOverlayManager(
         echoRow.addView(echoLbl)
         echoRow.addView(echoBtn)
         panel.addView(echoRow)
+
+        // Row 1b: English & Arabic Only fast mode toggle
+        val enArRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(6) }
+        }
+        val enArLbl = TextView(context).apply {
+            text = "Hanya EN & AR (Cepat)"
+            setTextColor(Color.parseColor("#CBD5E1"))
+            textSize = 10.5f
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val enArBtn = TextView(context).apply {
+            textSize = 10f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(dp(10), dp(3), dp(10), dp(3))
+            setOnClickListener {
+                enArOnly = !enArOnly
+                updateEnArButtonStyle()
+                onSettingsChanged(echoTarget, enArOnly, opacity, fontSizeSp, fontFamily)
+            }
+        }
+        enArToggleBtn = enArBtn
+        updateEnArButtonStyle()
+        enArRow.addView(enArLbl)
+        enArRow.addView(enArBtn)
+        panel.addView(enArRow)
 
         // Row 2: Opacity SeekBar (35%..100%)
         val opLbl = TextView(context).apply {
@@ -509,7 +544,7 @@ class FloatingOverlayManager(
                     opacity = (0.35f + prog / 100f).coerceIn(0.35f, 1f)
                     opLbl.text = "Transparansi Overlay: ${(opacity * 100).roundToInt()}%"
                     rootView?.background = makeCardBackground(opacity, isTranslating)
-                    onSettingsChanged(echoTarget, opacity, fontSizeSp, fontFamily)
+                    onSettingsChanged(echoTarget, enArOnly, opacity, fontSizeSp, fontFamily)
                 }
                 override fun onStartTrackingTouch(sb: SeekBar?) {}
                 override fun onStopTrackingTouch(sb: SeekBar?) {}
@@ -536,7 +571,7 @@ class FloatingOverlayManager(
                     fsLbl.text = "Ukuran Font Subtitle: ${fontSizeSp.roundToInt()} sp"
                     originalTextView?.textSize = (fontSizeSp - 2.5f).coerceAtLeast(10f)
                     translatedTextView?.textSize = fontSizeSp
-                    onSettingsChanged(echoTarget, opacity, fontSizeSp, fontFamily)
+                    onSettingsChanged(echoTarget, enArOnly, opacity, fontSizeSp, fontFamily)
                 }
                 override fun onStartTrackingTouch(sb: SeekBar?) {}
                 override fun onStopTrackingTouch(sb: SeekBar?) {}
@@ -577,6 +612,16 @@ class FloatingOverlayManager(
         )
     }
 
+    private fun updateEnArButtonStyle() {
+        val btn = enArToggleBtn ?: return
+        btn.text = if (enArOnly) "ON" else "OFF"
+        btn.setTextColor(if (enArOnly) Color.parseColor("#08111E") else Color.parseColor("#CBD5E1"))
+        btn.background = makePillBackground(
+            if (enArOnly) Color.parseColor("#F2D28B")
+            else Color.argb(140, 51, 65, 85)
+        )
+    }
+
     private fun rebuildFontChips() {
         val row = fontChipRow ?: return
         row.removeAllViews()
@@ -601,7 +646,7 @@ class FloatingOverlayManager(
                     originalTextView?.typeface = resolveTypeface(fam, bold = false)
                     translatedTextView?.typeface = resolveTypeface(fam, bold = true)
                     rebuildFontChips()
-                    onSettingsChanged(echoTarget, opacity, fontSizeSp, fontFamily)
+                    onSettingsChanged(echoTarget, enArOnly, opacity, fontSizeSp, fontFamily)
                 }
             }
             row.addView(chip)

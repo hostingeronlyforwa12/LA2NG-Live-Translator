@@ -179,25 +179,26 @@ class TranslationForegroundService : Service() {
                 onTargetLanguageChanged = { newCode ->
                     switchTargetLanguage(newCode)
                 },
-                onSettingsChanged = { echo, op, fs, ff ->
-                    val echoChanged = currentSettings.echoTargetLanguage != echo
+                onSettingsChanged = { echo, enAr, op, fs, ff ->
+                    val needsReconnect = (currentSettings.echoTargetLanguage != echo) ||
+                        (currentSettings.englishArabicOnly != enAr)
                     currentSettings = currentSettings.copy(
                         echoTargetLanguage = echo,
+                        englishArabicOnly = enAr,
                         overlayOpacity = op,
                         overlayFontSizeSp = fs,
                         overlayFontFamily = ff
                     )
                     getSharedPreferences("la2ng_prefs", Context.MODE_PRIVATE).edit()
                         .putBoolean("echo_target", echo)
+                        .putBoolean("en_ar_only", enAr)
                         .putFloat("opacity", op)
                         .putFloat("font_size", fs)
                         .putString("font_family", ff.name)
                         .apply()
-                    if (echoChanged && userRequestedRunning) {
-                        inBuffer.clear()
-                        outBuffer.clear()
-                        geminiClient?.disconnect()
-                        connectGemini()
+                    if (needsReconnect && userRequestedRunning) {
+                        flushActiveBuffersToHistory()
+                        reconnectSoon()
                     }
                 },
                 onCloseRequested = {
@@ -213,6 +214,7 @@ class TranslationForegroundService : Service() {
             fontFamily = currentSettings.overlayFontFamily,
             showOriginal = currentSettings.showOriginalText,
             echoTarget = currentSettings.echoTargetLanguage,
+            enArOnly = currentSettings.englishArabicOnly,
             langCode = currentSettings.targetLanguageCode,
             translating = _isTranslating.value
         )

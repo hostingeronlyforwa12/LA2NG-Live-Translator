@@ -116,6 +116,7 @@ fun MainScreen(
     var sourceMode by remember { mutableStateOf(AudioSourceMode.INTERNAL_AUDIO) }
     var showOriginal by remember { mutableStateOf(prefs.getBoolean("show_original", true)) }
     var echoTarget by remember { mutableStateOf(prefs.getBoolean("echo_target", false)) }
+    var enArOnly by remember { mutableStateOf(prefs.getBoolean("en_ar_only", false)) }
     var notificationsEnabled by remember { mutableStateOf(prefs.getBoolean("notif_enabled", true)) }
     var overlayOpacity by remember { mutableStateOf(prefs.getFloat("opacity", 0.86f)) }
     var overlayFontSize by remember { mutableStateOf(prefs.getFloat("font_size", 15f)) }
@@ -302,7 +303,7 @@ fun MainScreen(
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(tr.settingsTitle, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                                    Text("LA2NG Live v12.0", fontSize = 11.sp, color = p.textMuted)
+                                    Text("LA2NG Live v13.0", fontSize = 11.sp, color = p.textMuted)
                                 }
                                 IconButton(onClick = { scope.launch { drawerState.close() } }) {
                                     Icon(Icons.Default.Close, contentDescription = "Tutup", tint = p.textMuted)
@@ -615,6 +616,7 @@ fun MainScreen(
                                         apiKey = apiKey,
                                         targetLanguageCode = targetLang,
                                         echoTargetLanguage = echoTarget,
+                                        englishArabicOnly = enArOnly,
                                         audioSourceMode = sourceMode,
                                         showOriginalText = showOriginal,
                                         overlayOpacity = overlayOpacity,
@@ -769,6 +771,17 @@ fun MainScreen(
                                 }
                             }
                         }
+
+                        SettingSwitchRow(
+                            icon = Icons.Default.Bolt,
+                            title = tr.enArOnlyTitle,
+                            subtitle = tr.enArOnlySub,
+                            checked = enArOnly,
+                            onCheckedChange = {
+                                enArOnly = it
+                                prefs.edit().putBoolean("en_ar_only", it).apply()
+                            }
+                        )
 
                         HorizontalDivider(color = p.border, thickness = 0.8.dp)
                         SectionLabel(Icons.Default.Subtitles, tr.subtitleSection)
