@@ -2,8 +2,14 @@ package com.suaralive.translator.ui
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,6 +42,12 @@ import androidx.compose.material.icons.filled.Opacity
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -61,8 +73,15 @@ import com.suaralive.translator.model.AudioSourceMode
 import com.suaralive.translator.model.SubtitleFontFamily
 import com.suaralive.translator.model.SupportedOptions
 import com.suaralive.translator.model.TranscriptItem
+import com.suaralive.translator.audio.VoiceProfile
+import com.suaralive.translator.audio.VoiceProfileManager
 import com.suaralive.translator.model.TranslationSettings
+import com.suaralive.translator.model.UiLanguage
+import com.suaralive.translator.model.stringsFor
+import com.suaralive.translator.network.GeminiMediaClient
+import com.suaralive.translator.network.ImageTranslationResult
 import kotlinx.coroutines.launch
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,6 +122,13 @@ fun MainScreen(
     var fontExpanded by remember { mutableStateOf(false) }
     var langExpanded by remember { mutableStateOf(false) }
     var showGuideDialog by remember { mutableStateOf(false) }
+    val savedUiLangCode = prefs.getString("ui_lang", UiLanguage.ID.code)
+    var uiLanguage by remember {
+        mutableStateOf(UiLanguage.entries.firstOrNull { it.code == savedUiLangCode } ?: UiLanguage.ID)
+    }
+    val tr = remember(uiLanguage) { stringsFor(uiLanguage) }
+    var showImageDialog by remember { mutableStateOf(false) }
+    var showVoiceTtsDialog by remember { mutableStateOf(false) }
 
     if (showHistoryDialog) {
         val viewing = selectedSession
@@ -224,6 +250,24 @@ fun MainScreen(
         HowToUseDialog(onDismiss = { showGuideDialog = false })
     }
 
+    if (showImageDialog) {
+        val targetLabel = SupportedOptions.languages.firstOrNull { it.code == targetLang }?.label ?: targetLang
+        ImageTranslateDialog(
+            apiKey = apiKey,
+            targetLangLabel = targetLabel,
+            tr = tr,
+            onDismiss = { showImageDialog = false }
+        )
+    }
+
+    if (showVoiceTtsDialog) {
+        VoiceTtsDialog(
+            apiKey = apiKey,
+            tr = tr,
+            onDismiss = { showVoiceTtsDialog = false }
+        )
+    }
+
     // Right-side Drawer (menu baris 3 di pojok kanan)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         ModalNavigationDrawer(
@@ -251,8 +295,8 @@ fun MainScreen(
                                     modifier = Modifier.size(38.dp).clip(RoundedCornerShape(10.dp))
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("Pengaturan", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                                    Text("LA2NG Live v4.0", fontSize = 11.sp, color = p.textMuted)
+                                    Text(tr.settingsTitle, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                                    Text("LA2NG Live v9.0", fontSize = 11.sp, color = p.textMuted)
                                 }
                                 IconButton(onClick = { scope.launch { drawerState.close() } }) {
                                     Icon(Icons.Default.Close, contentDescription = "Tutup", tint = p.textMuted)
@@ -261,8 +305,41 @@ fun MainScreen(
 
                             HorizontalDivider(color = p.border)
 
+                            // Bahasa Antarmuka
+                            SectionLabel(Icons.Default.Language, tr.uiLangSection)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                UiLanguage.entries.forEach { lang ->
+                                    val selected = uiLanguage == lang
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(if (selected) p.accent.copy(alpha = 0.2f) else p.surfaceHigh)
+                                            .border(1.dp, if (selected) p.accent else p.border, RoundedCornerShape(10.dp))
+                                            .clickable {
+                                                uiLanguage = lang
+                                                prefs.edit().putString("ui_lang", lang.code).apply()
+                                            }
+                                            .padding(vertical = 9.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = lang.shortLabel,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (selected) p.accent else p.textPrimary
+                                        )
+                                    }
+                                }
+                            }
+
+                            HorizontalDivider(color = p.border)
+
                             // Tema Aplikasi
-                            SectionLabel(Icons.Default.Palette, "Tema Aplikasi")
+                            SectionLabel(Icons.Default.Palette, tr.themeSection)
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 AppThemeMode.entries.forEach { mode ->
                                     val selected = currentTheme == mode
@@ -540,10 +617,51 @@ fun MainScreen(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = if (isOverlayActive) "Tutup Floating Overlay" else "Tampilkan Floating Overlay",
+                            text = if (isOverlayActive) tr.closeOverlay else tr.showOverlay,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp
                         )
+                    }
+
+                    // Quick Action Row: Image Translate & Voice / TTS
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { showImageDialog = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, p.border),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = p.surface,
+                                contentColor = p.textPrimary
+                            ),
+                            contentPadding = PaddingValues(horizontal = 10.dp)
+                        ) {
+                            Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(18.dp), tint = p.accent)
+                            Spacer(Modifier.width(6.dp))
+                            Text(tr.imgTranslateBtn, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = { showVoiceTtsDialog = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, p.border),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = p.surface,
+                                contentColor = p.textPrimary
+                            ),
+                            contentPadding = PaddingValues(horizontal = 10.dp)
+                        ) {
+                            Icon(Icons.Default.RecordVoiceOver, contentDescription = null, modifier = Modifier.size(18.dp), tint = p.accent)
+                            Spacer(Modifier.width(6.dp))
+                            Text(tr.voiceTtsBtn, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        }
                     }
 
                     if (statusText.isNotBlank() && statusText != "Siap") {
@@ -874,4 +992,449 @@ private fun GuideStep(icon: ImageVector, title: String, desc: String) {
             Text(desc, fontSize = 11.5.sp, color = p.textMuted, lineHeight = 15.sp)
         }
     }
+}
+
+
+@Composable
+private fun ImageTranslateDialog(
+    apiKey: String,
+    targetLangLabel: String,
+    tr: com.suaralive.translator.model.UiStrings,
+    onDismiss: () -> Unit
+) {
+    val ctx = LocalContext.current
+    val p = LocalLa2ngPalette.current
+    val scope = rememberCoroutineScope()
+    var pickedUri by remember { mutableStateOf<Uri?>(null) }
+    var isLoading by remember { mutableStateOf(false) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+    var result by remember { mutableStateOf<ImageTranslationResult?>(null) }
+
+    val imagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            pickedUri = uri
+            errorMsg = null
+            result = null
+            isLoading = true
+            scope.launch {
+                val res = GeminiMediaClient.translateImage(ctx, apiKey.trim(), uri, targetLangLabel)
+                isLoading = false
+                res.onSuccess { result = it }
+                    .onFailure { errorMsg = it.message ?: "Gagal menerjemahkan gambar." }
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = p.surface,
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(Icons.Default.Image, contentDescription = null, tint = p.accent)
+                Text(tr.imgTranslateBtn, fontWeight = FontWeight.Bold, color = p.textPrimary, fontSize = 17.sp)
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Pilih gambar dari galeri. Teks akan dibaca (OCR) & diterjemahkan ke $targetLangLabel.",
+                    fontSize = 12.sp,
+                    color = p.textMuted
+                )
+                Button(
+                    onClick = { imagePicker.launch("image/*") },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    enabled = !isLoading,
+                    colors = ButtonDefaults.buttonColors(containerColor = p.accent, contentColor = p.onAccent)
+                ) {
+                    Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (pickedUri == null) "Pilih Gambar" else "Ganti Gambar", fontWeight = FontWeight.Bold)
+                }
+
+                if (isLoading) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = p.accent)
+                        Text("Membaca & menerjemahkan...", fontSize = 12.sp, color = p.accent)
+                    }
+                }
+
+                errorMsg?.let { err ->
+                    Text(err, fontSize = 12.sp, color = Color(0xFFFCA5A5))
+                }
+
+                result?.let { r ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(p.surfaceHigh)
+                            .border(1.dp, p.border, RoundedCornerShape(12.dp))
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text("TEKS ASLI", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = p.textMuted)
+                        Text(r.originalText, fontSize = 12.sp, color = p.textMuted)
+                        HorizontalDivider(color = p.border)
+                        Text("TERJEMAHAN", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = p.accent)
+                        Text(r.translatedText, fontSize = 13.sp, color = p.textPrimary, fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (result != null) {
+                TextButton(onClick = {
+                    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("LA2NG Image Translation", result!!.translatedText))
+                    Toast.makeText(ctx, "Hasil disalin!", Toast.LENGTH_SHORT).show()
+                }) {
+                    Text(tr.copyAll, color = p.accent, fontWeight = FontWeight.Bold)
+                }
+            } else {
+                TextButton(onClick = onDismiss) {
+                    Text(tr.close, color = p.accent, fontWeight = FontWeight.Bold)
+                }
+            }
+        },
+        dismissButton = {
+            if (result != null) {
+                TextButton(onClick = onDismiss) {
+                    Text(tr.close, color = p.textMuted)
+                }
+            }
+        }
+    )
+}
+
+@Composable
+private fun VoiceTtsDialog(
+    apiKey: String,
+    tr: com.suaralive.translator.model.UiStrings,
+    onDismiss: () -> Unit
+) {
+    val ctx = LocalContext.current
+    val p = LocalLa2ngPalette.current
+    val scope = rememberCoroutineScope()
+    val voiceManager = remember { VoiceProfileManager(ctx) }
+
+    DisposableEffect(Unit) {
+        onDispose { voiceManager.release() }
+    }
+
+    var profiles by remember { mutableStateOf(voiceManager.loadProfiles()) }
+    var selectedProfile by remember { mutableStateOf<VoiceProfile?>(profiles.firstOrNull()) }
+    var profileName by remember { mutableStateOf("") }
+    var selectedVoice by remember { mutableStateOf(GeminiMediaClient.geminiVoices.first()) }
+    var isRecording by remember { mutableStateOf(false) }
+    var ttsText by remember { mutableStateOf("") }
+    var isGenerating by remember { mutableStateOf(false) }
+    var lastWavFile by remember { mutableStateOf<File?>(null) }
+    var statusMsg by remember { mutableStateOf<String?>(null) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    val micPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            voiceManager.startRecording()
+                .onSuccess {
+                    isRecording = true
+                    statusMsg = "Merekam sampel suara..."
+                    errorMsg = null
+                }
+                .onFailure { errorMsg = it.message }
+        } else {
+            errorMsg = "Izin mikrofon diperlukan untuk merekam suara."
+        }
+    }
+
+    val audioPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            voiceManager.importFromUri(uri, profileName.ifBlank { "Suara Impor" }, selectedVoice, "warm and natural")
+                .onSuccess {
+                    profiles = voiceManager.loadProfiles()
+                    selectedProfile = it
+                    profileName = ""
+                    statusMsg = "Profil suara '${it.name}' disimpan."
+                    errorMsg = null
+                }
+                .onFailure { errorMsg = it.message }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = {
+            voiceManager.release()
+            onDismiss()
+        },
+        containerColor = p.surface,
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(Icons.Default.RecordVoiceOver, contentDescription = null, tint = p.accent)
+                Text(tr.voiceTtsBtn, fontWeight = FontWeight.Bold, color = p.textPrimary, fontSize = 17.sp)
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 460.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Simpan sampel suara sebagai profil lokal & pilih suara neural Gemini untuk TTS (catatan: Gemini API standar belum mendukung kloning bobot suara mentah zero-shot).",
+                    fontSize = 11.sp,
+                    color = p.textMuted
+                )
+
+                OutlinedTextField(
+                    value = profileName,
+                    onValueChange = { profileName = it },
+                    label = { Text("Nama Profil Suara", fontSize = 12.sp) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+
+                Text("Karakter Suara Gemini", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.textMuted)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    GeminiMediaClient.geminiVoices.forEach { v ->
+                        val active = selectedVoice == v
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (active) p.accent.copy(alpha = 0.2f) else p.surfaceHigh)
+                                .border(1.dp, if (active) p.accent else p.border, RoundedCornerShape(8.dp))
+                                .clickable { selectedVoice = v }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text(v, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = if (active) p.accent else p.textPrimary)
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            if (isRecording) {
+                                voiceManager.stopRecordingAndSave(profileName.ifBlank { "Suara Saya" }, selectedVoice, "warm and natural")
+                                    .onSuccess {
+                                        profiles = voiceManager.loadProfiles()
+                                        selectedProfile = it
+                                        profileName = ""
+                                        statusMsg = "Rekaman disimpan sebagai '${it.name}'."
+                                        errorMsg = null
+                                    }
+                                    .onFailure { errorMsg = it.message }
+                                isRecording = false
+                            } else {
+                                val granted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                                if (granted) {
+                                    voiceManager.startRecording()
+                                        .onSuccess {
+                                            isRecording = true
+                                            statusMsg = "Merekam sampel suara..."
+                                            errorMsg = null
+                                        }
+                                        .onFailure { errorMsg = it.message }
+                                } else {
+                                    micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                }
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isRecording) Color(0xFFDC2626) else p.accent,
+                            contentColor = if (isRecording) Color.White else p.onAccent
+                        ),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                    ) {
+                        Icon(
+                            if (isRecording) Icons.Default.Stop else Icons.Default.Mic,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(if (isRecording) "Stop" else "Rekam", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+
+                    OutlinedButton(
+                        onClick = { audioPicker.launch("audio/*") },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, p.border),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                    ) {
+                        Text("Impor Audio", fontSize = 12.sp, color = p.textPrimary)
+                    }
+                }
+
+                if (profiles.isNotEmpty()) {
+                    Text("Profil Tersimpan", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.textMuted)
+                    profiles.forEach { prof ->
+                        val active = selectedProfile?.id == prof.id
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (active) p.accent.copy(alpha = 0.14f) else p.surfaceHigh)
+                                .border(1.dp, if (active) p.accent else p.border, RoundedCornerShape(10.dp))
+                                .clickable {
+                                    selectedProfile = prof
+                                    selectedVoice = prof.mappedGeminiVoice
+                                }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(prof.name, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+                                Text("Voice: ${prof.mappedGeminiVoice}", fontSize = 10.sp, color = p.textMuted)
+                            }
+                            IconButton(
+                                onClick = { voiceManager.playFile(prof.filePath) },
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Icon(Icons.Default.PlayArrow, contentDescription = "Putar", tint = p.accent, modifier = Modifier.size(18.dp))
+                            }
+                            IconButton(
+                                onClick = {
+                                    voiceManager.deleteProfile(prof)
+                                    profiles = voiceManager.loadProfiles()
+                                    if (selectedProfile?.id == prof.id) selectedProfile = profiles.firstOrNull()
+                                },
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = Color(0xFFFCA5A5), modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = p.border)
+
+                OutlinedTextField(
+                    value = ttsText,
+                    onValueChange = { ttsText = it },
+                    label = { Text("Teks ke Suara (TTS)", fontSize = 12.sp) },
+                    minLines = 2,
+                    maxLines = 4,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+
+                Button(
+                    onClick = {
+                        isGenerating = true
+                        errorMsg = null
+                        statusMsg = "Menghasilkan audio WAV..."
+                        scope.launch {
+                            val res = GeminiMediaClient.synthesizeTtsWav(
+                                context = ctx,
+                                apiKey = apiKey.trim(),
+                                text = ttsText,
+                                voiceName = selectedVoice,
+                                styleNote = selectedProfile?.styleHint.orEmpty()
+                            )
+                            isGenerating = false
+                            res.onSuccess { wav ->
+                                lastWavFile = wav
+                                statusMsg = "Audio siap diputar & diunduh!"
+                            }.onFailure {
+                                statusMsg = null
+                                errorMsg = it.message ?: "Gagal membuat audio TTS."
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !isGenerating && ttsText.isNotBlank(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = p.accent, contentColor = p.onAccent)
+                ) {
+                    if (isGenerating) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = p.onAccent)
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(if (isGenerating) "Memproses..." else "Buat Audio TTS", fontWeight = FontWeight.Bold)
+                }
+
+                lastWavFile?.let { wav ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { voiceManager.playFile(wav.absolutePath) },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, p.accent)
+                        ) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp), tint = p.accent)
+                            Spacer(Modifier.width(4.dp))
+                            Text("Putar", fontSize = 12.sp, color = p.accent)
+                        }
+                        Button(
+                            onClick = {
+                                GeminiMediaClient.saveWavToMusic(ctx, wav)
+                                    .onSuccess { path ->
+                                        Toast.makeText(ctx, "Disimpan ke $path", Toast.LENGTH_LONG).show()
+                                        statusMsg = "Tersimpan: $path"
+                                    }
+                                    .onFailure { errorMsg = it.message }
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981), contentColor = Color.White)
+                        ) {
+                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Unduh WAV", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                statusMsg?.let { Text(it, fontSize = 11.sp, color = p.accent) }
+                errorMsg?.let { Text(it, fontSize = 11.sp, color = Color(0xFFFCA5A5)) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                voiceManager.release()
+                onDismiss()
+            }) {
+                Text(tr.close, color = p.accent, fontWeight = FontWeight.Bold)
+            }
+        }
+    )
 }

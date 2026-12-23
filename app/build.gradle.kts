@@ -12,8 +12,8 @@ android {
         applicationId = "com.suaralive.translator"
         minSdk = 29 // Android 10+ required for AudioPlaybackCaptureConfiguration
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 9
+        versionName = "9.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
