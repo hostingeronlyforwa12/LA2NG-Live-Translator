@@ -49,6 +49,8 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -107,6 +109,7 @@ fun MainScreen(
     var selectedSession by remember { mutableStateOf<TranscriptSession?>(null) }
 
     var rememberKey by remember { mutableStateOf(prefs.getBoolean("remember_key", true)) }
+    var showApiKeyField by remember { mutableStateOf(prefs.getBoolean("show_api_key_field", true)) }
     var apiKey by remember { mutableStateOf(if (rememberKey) prefs.getString("api_key", "") ?: "" else "") }
     var targetLang by remember { mutableStateOf(prefs.getString("target_lang", "id") ?: "id") }
     var sourceMode by remember { mutableStateOf(AudioSourceMode.INTERNAL_AUDIO) }
@@ -162,7 +165,7 @@ fun MainScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         if (viewing.items.isEmpty()) {
-                            Text("Belum ada transkrip tersimpan di sesi ini.", fontSize = 12.sp, color = p.textMuted)
+                            Text(tr.historyEmptySession, fontSize = 12.sp, color = p.textMuted)
                         } else {
                             viewing.items.forEach { item ->
                                 Column(
@@ -174,7 +177,7 @@ fun MainScreen(
                                     verticalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
                                     Text(item.timestamp, fontSize = 9.5.sp, color = p.accentAlt, fontWeight = FontWeight.Bold)
-                                    Text("Asli: ${item.originalText}", fontSize = 11.5.sp, color = p.textMuted)
+                                    Text("${tr.originalPrefix} ${item.originalText}", fontSize = 11.5.sp, color = p.textMuted)
                                     Text(item.translatedText, fontSize = 13.sp, color = p.textPrimary, fontWeight = FontWeight.Medium)
                                 }
                             }
@@ -186,7 +189,7 @@ fun MainScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         if (historySessions.isEmpty()) {
-                            Text("Belum ada riwayat transkrip. Mulai terjemahkan dari overlay untuk menyimpan otomatis lengkap dengan bahasa aslinya.", fontSize = 12.sp, color = p.textMuted)
+                            Text(tr.historyEmptyAll, fontSize = 12.sp, color = p.textMuted)
                         } else {
                             historySessions.forEach { s ->
                                 Row(
@@ -201,7 +204,7 @@ fun MainScreen(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(s.title, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
-                                        Text("Target: ${s.targetLangCode} • ${s.items.size} baris", fontSize = 10.5.sp, color = p.textMuted)
+                                        Text("Target: ${s.targetLangCode} • ${s.items.size} ${tr.linesUnit}", fontSize = 10.5.sp, color = p.textMuted)
                                     }
                                     IconButton(onClick = {
                                         historyStore.deleteSession(s.id)
@@ -223,11 +226,11 @@ fun MainScreen(
                         }
                         val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         cm.setPrimaryClip(ClipData.newPlainText("LA2NG Transcript", fullText))
-                        Toast.makeText(ctx, "Transkrip disalin!", Toast.LENGTH_SHORT).show()
-                    }) { Text("Salin Semua", color = p.accent, fontWeight = FontWeight.Bold) }
+                        Toast.makeText(ctx, tr.copiedToast, Toast.LENGTH_SHORT).show()
+                    }) { Text(tr.copyAll, color = p.accent, fontWeight = FontWeight.Bold) }
                 } else {
                     TextButton(onClick = { showHistoryDialog = false }) {
-                        Text("Tutup", color = p.accent, fontWeight = FontWeight.Bold)
+                        Text(tr.close, color = p.accent, fontWeight = FontWeight.Bold)
                     }
                 }
             },
@@ -236,10 +239,10 @@ fun MainScreen(
                     TextButton(onClick = {
                         historyStore.clearAll()
                         historySessions = emptyList()
-                    }) { Text("Hapus Semua", color = Color(0xFFFCA5A5)) }
+                    }) { Text(tr.deleteAll, color = Color(0xFFFCA5A5)) }
                 } else if (viewing != null) {
                     TextButton(onClick = { showHistoryDialog = false }) {
-                        Text("Tutup", color = p.textMuted)
+                        Text(tr.close, color = p.textMuted)
                     }
                 }
             }
@@ -247,7 +250,7 @@ fun MainScreen(
     }
 
     if (showGuideDialog) {
-        HowToUseDialog(onDismiss = { showGuideDialog = false })
+        HowToUseDialog(tr = tr, onDismiss = { showGuideDialog = false })
     }
 
     if (showImageDialog) {
@@ -281,6 +284,8 @@ fun MainScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxHeight()
+                                .statusBarsPadding()
+                                .navigationBarsPadding()
                                 .verticalScroll(rememberScrollState())
                                 .padding(18.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -296,7 +301,7 @@ fun MainScreen(
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(tr.settingsTitle, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                                    Text("LA2NG Live v9.0", fontSize = 11.sp, color = p.textMuted)
+                                    Text("LA2NG Live v10.0", fontSize = 11.sp, color = p.textMuted)
                                 }
                                 IconButton(onClick = { scope.launch { drawerState.close() } }) {
                                     Icon(Icons.Default.Close, contentDescription = "Tutup", tint = p.textMuted)
@@ -374,11 +379,11 @@ fun MainScreen(
                             HorizontalDivider(color = p.border)
 
                             // Notifikasi & Preferensi
-                            SectionLabel(Icons.Default.Notifications, "Notifikasi & Privasi")
+                            SectionLabel(Icons.Default.Notifications, tr.notifSection)
                             SettingSwitchRow(
                                 icon = Icons.Default.Notifications,
-                                title = "Notifikasi Status",
-                                subtitle = "Tampilkan status live di bar notifikasi",
+                                title = tr.notifStatusTitle,
+                                subtitle = tr.notifStatusSub,
                                 checked = notificationsEnabled,
                                 onCheckedChange = {
                                     notificationsEnabled = it
@@ -387,14 +392,24 @@ fun MainScreen(
                             )
                             SettingSwitchRow(
                                 icon = Icons.Default.Key,
-                                title = "Simpan API Key",
-                                subtitle = "Otomatis terisi saat aplikasi dibuka lagi",
+                                title = tr.saveApiKeyTitle,
+                                subtitle = tr.saveApiKeySub,
                                 checked = rememberKey,
                                 onCheckedChange = {
                                     rememberKey = it
                                     prefs.edit().putBoolean("remember_key", it).apply()
                                     if (!it) prefs.edit().remove("api_key").apply()
                                     else prefs.edit().putString("api_key", apiKey).apply()
+                                }
+                            )
+                            SettingSwitchRow(
+                                icon = if (showApiKeyField) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                title = tr.showApiKeyFieldTitle,
+                                subtitle = tr.showApiKeyFieldSub,
+                                checked = showApiKeyField,
+                                onCheckedChange = {
+                                    showApiKeyField = it
+                                    prefs.edit().putBoolean("show_api_key_field", it).apply()
                                 }
                             )
 
@@ -411,6 +426,8 @@ fun MainScreen(
                         .background(
                             Brush.verticalGradient(colors = listOf(p.bgTop, p.bgBottom, p.bgBottom))
                         )
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
                         .padding(horizontal = 18.dp, vertical = 16.dp)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -442,7 +459,7 @@ fun MainScreen(
                                     letterSpacing = (-0.4).sp
                                 )
                                 Text(
-                                    text = "Ultra-Low Latency Subtitle",
+                                    text = tr.appSubtitle,
                                     fontSize = 11.sp,
                                     color = p.textMuted
                                 )
@@ -532,10 +549,10 @@ fun MainScreen(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        FeatureChip(Icons.Default.Bolt, "40ms Low Delay")
-                        FeatureChip(Icons.Default.GraphicEq, "Internal Audio")
-                        FeatureChip(Icons.Default.Subtitles, "Floating [CC]")
-                        FeatureChip(Icons.Default.Translate, "70+ Bahasa")
+                        FeatureChip(Icons.Default.Bolt, tr.chipDelay)
+                        FeatureChip(Icons.Default.GraphicEq, tr.chipInternal)
+                        FeatureChip(Icons.Default.Subtitles, tr.chipFloating)
+                        FeatureChip(Icons.Default.Translate, tr.chipLangs)
                     }
 
                     // Interactive Hint Banner
@@ -558,13 +575,13 @@ fun MainScreen(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Hint • Cara Pakai",
+                                text = tr.hintTitle,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = p.accentAlt
                             )
                             Text(
-                                text = "Isi API Key → Tampilkan Overlay → Tekan ▶ Start langsung di layar. Ketuk untuk panduan.",
+                                text = tr.hintBody,
                                 fontSize = 11.sp,
                                 color = p.textMuted,
                                 lineHeight = 14.sp
@@ -683,21 +700,23 @@ fun MainScreen(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        SectionLabel(Icons.Default.Key, "Koneksi & Sumber Audio")
+                        SectionLabel(Icons.Default.Key, tr.connSection)
 
-                        OutlinedTextField(
-                            value = apiKey,
-                            onValueChange = {
-                                apiKey = it
-                                if (rememberKey) prefs.edit().putString("api_key", it).apply()
-                            },
-                            label = { Text("Gemini API Key", fontSize = 12.sp) },
-                            leadingIcon = { Icon(Icons.Default.Key, contentDescription = null, tint = p.accent, modifier = Modifier.size(18.dp)) },
-                            visualTransformation = PasswordVisualTransformation(),
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        if (showApiKeyField) {
+                            OutlinedTextField(
+                                value = apiKey,
+                                onValueChange = {
+                                    apiKey = it
+                                    if (rememberKey) prefs.edit().putString("api_key", it).apply()
+                                },
+                                label = { Text(tr.apiKeyLabel, fontSize = 12.sp) },
+                                leadingIcon = { Icon(Icons.Default.Key, contentDescription = null, tint = p.accent, modifier = Modifier.size(18.dp)) },
+                                visualTransformation = PasswordVisualTransformation(),
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -709,7 +728,7 @@ fun MainScreen(
                                     selected = sourceMode == mode,
                                     onClick = { sourceMode = mode },
                                     leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                    label = { Text(mode.label, fontSize = 12.sp) },
+                                    label = { Text(if (mode == AudioSourceMode.INTERNAL_AUDIO) tr.audioInternal else tr.audioMic, fontSize = 12.sp) },
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -723,7 +742,7 @@ fun MainScreen(
                                 value = SupportedOptions.languages.firstOrNull { it.code == targetLang }?.label ?: targetLang,
                                 onValueChange = {},
                                 readOnly = true,
-                                label = { Text("Bahasa Target", fontSize = 12.sp) },
+                                label = { Text(tr.targetLangLabel, fontSize = 12.sp) },
                                 leadingIcon = { Icon(Icons.Default.Translate, contentDescription = null, tint = p.accent, modifier = Modifier.size(18.dp)) },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = langExpanded) },
                                 shape = RoundedCornerShape(12.dp),
@@ -744,12 +763,12 @@ fun MainScreen(
                         }
 
                         HorizontalDivider(color = p.border, thickness = 0.8.dp)
-                        SectionLabel(Icons.Default.Subtitles, "Tampilan Subtitle")
+                        SectionLabel(Icons.Default.Subtitles, tr.subtitleSection)
 
                         SettingSwitchRow(
                             icon = Icons.Default.Subtitles,
-                            title = "Tampilkan Teks Asli",
-                            subtitle = "Munculkan teks bahasa sumber di atas terjemahan",
+                            title = tr.showOriginalTitle,
+                            subtitle = tr.showOriginalSub,
                             checked = showOriginal,
                             onCheckedChange = {
                                 showOriginal = it
@@ -759,8 +778,8 @@ fun MainScreen(
 
                         SettingSwitchRow(
                             icon = Icons.Default.Repeat,
-                            title = "Echo Bahasa Target",
-                            subtitle = "Tetap terjemahkan meski audio sudah berbahasa target",
+                            title = tr.echoTargetTitle,
+                            subtitle = tr.echoTargetSub,
                             checked = echoTarget,
                             onCheckedChange = {
                                 echoTarget = it
@@ -776,7 +795,7 @@ fun MainScreen(
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Icon(Icons.Default.Opacity, contentDescription = null, tint = p.textMuted, modifier = Modifier.size(15.dp))
-                                    Text("Transparansi Overlay", color = p.textMuted, fontSize = 12.sp)
+                                    Text(tr.opacityLabel, color = p.textMuted, fontSize = 12.sp)
                                 }
                                 Text("${(overlayOpacity * 100).toInt()}%", color = p.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
@@ -798,7 +817,7 @@ fun MainScreen(
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Icon(Icons.Default.FormatSize, contentDescription = null, tint = p.textMuted, modifier = Modifier.size(15.dp))
-                                    Text("Ukuran Font Subtitle", color = p.textMuted, fontSize = 12.sp)
+                                    Text(tr.fontSizeLabel, color = p.textMuted, fontSize = 12.sp)
                                 }
                                 Text("${overlayFontSize.toInt()} sp", color = p.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
@@ -820,7 +839,7 @@ fun MainScreen(
                                 value = overlayFontFamily.label,
                                 onValueChange = {},
                                 readOnly = true,
-                                label = { Text("Jenis Font Subtitle", fontSize = 12.sp) },
+                                label = { Text(tr.fontFamilyLabel, fontSize = 12.sp) },
                                 leadingIcon = { Icon(Icons.Default.FormatSize, contentDescription = null, tint = p.accent, modifier = Modifier.size(18.dp)) },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = fontExpanded) },
                                 shape = RoundedCornerShape(12.dp),
@@ -850,9 +869,9 @@ fun MainScreen(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Icon(Icons.Default.History, contentDescription = null, tint = p.accent, modifier = Modifier.size(17.dp))
-                                Text("Riwayat Subtitle", fontWeight = FontWeight.SemiBold, color = p.textPrimary, fontSize = 14.sp)
+                                Text(tr.miniHistoryTitle, fontWeight = FontWeight.SemiBold, color = p.textPrimary, fontSize = 14.sp)
                             }
-                            TextButton(onClick = onClearTranscripts) { Text("Hapus", fontSize = 12.sp, color = p.accent) }
+                            TextButton(onClick = onClearTranscripts) { Text(tr.clearBtn, fontSize = 12.sp, color = p.accent) }
                         }
 
                         LazyColumn(
@@ -945,7 +964,7 @@ private fun SettingSwitchRow(
 }
 
 @Composable
-private fun HowToUseDialog(onDismiss: () -> Unit) {
+private fun HowToUseDialog(tr: com.suaralive.translator.model.UiStrings, onDismiss: () -> Unit) {
     val p = LocalLa2ngPalette.current
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -955,20 +974,20 @@ private fun HowToUseDialog(onDismiss: () -> Unit) {
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Default.Lightbulb, contentDescription = null, tint = p.accentAlt)
-                Text("Cara Pakai LA2NG Live", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(tr.guideTitle, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                GuideStep(Icons.Default.Key, "1. Masukkan API Key", "Tempel Gemini API Key dari Google AI Studio.")
-                GuideStep(Icons.Default.Layers, "2. Tampilkan Overlay", "Izinkan overlay & tangkap audio saat diminta.")
-                GuideStep(Icons.Default.GraphicEq, "3. Start / Stop dari Layar", "Ketuk ▶ Start langsung di overlay untuk mulai subtitle instan, dan ■ Stop kapan saja.")
-                GuideStep(Icons.Default.Menu, "4. Menu Baris 3 (Pojok Kanan)", "Ketuk ikon ☰ untuk ganti tema, atur notifikasi, dan simpan API Key otomatis.")
+                GuideStep(Icons.Default.Key, tr.guideStep1Title, tr.guideStep1Desc)
+                GuideStep(Icons.Default.Layers, tr.guideStep2Title, tr.guideStep2Desc)
+                GuideStep(Icons.Default.GraphicEq, tr.guideStep3Title, tr.guideStep3Desc)
+                GuideStep(Icons.Default.Menu, tr.guideStep4Title, tr.guideStep4Desc)
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Mengerti", color = p.accent, fontWeight = FontWeight.Bold)
+                Text(tr.guideConfirm, color = p.accent, fontWeight = FontWeight.Bold)
             }
         }
     )
@@ -1048,7 +1067,7 @@ private fun ImageTranslateDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Pilih gambar dari galeri. Teks akan dibaca (OCR) & diterjemahkan ke $targetLangLabel.",
+                    text = "${tr.imgDescPrefix} $targetLangLabel.",
                     fontSize = 12.sp,
                     color = p.textMuted
                 )
@@ -1061,7 +1080,7 @@ private fun ImageTranslateDialog(
                 ) {
                     Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(if (pickedUri == null) "Pilih Gambar" else "Ganti Gambar", fontWeight = FontWeight.Bold)
+                    Text(if (pickedUri == null) tr.imgPick else tr.imgChange, fontWeight = FontWeight.Bold)
                 }
 
                 if (isLoading) {
@@ -1071,7 +1090,7 @@ private fun ImageTranslateDialog(
                         modifier = Modifier.padding(vertical = 8.dp)
                     ) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = p.accent)
-                        Text("Membaca & menerjemahkan...", fontSize = 12.sp, color = p.accent)
+                        Text(tr.imgLoading, fontSize = 12.sp, color = p.accent)
                     }
                 }
 
@@ -1089,10 +1108,10 @@ private fun ImageTranslateDialog(
                             .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text("TEKS ASLI", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = p.textMuted)
+                        Text(tr.imgOriginalHdr, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = p.textMuted)
                         Text(r.originalText, fontSize = 12.sp, color = p.textMuted)
                         HorizontalDivider(color = p.border)
-                        Text("TERJEMAHAN", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = p.accent)
+                        Text(tr.imgTranslatedHdr, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = p.accent)
                         Text(r.translatedText, fontSize = 13.sp, color = p.textPrimary, fontWeight = FontWeight.Medium)
                     }
                 }
@@ -1103,7 +1122,7 @@ private fun ImageTranslateDialog(
                 TextButton(onClick = {
                     val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     cm.setPrimaryClip(ClipData.newPlainText("LA2NG Image Translation", result!!.translatedText))
-                    Toast.makeText(ctx, "Hasil disalin!", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, tr.imgCopied, Toast.LENGTH_SHORT).show()
                 }) {
                     Text(tr.copyAll, color = p.accent, fontWeight = FontWeight.Bold)
                 }
@@ -1205,7 +1224,7 @@ private fun VoiceTtsDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Simpan sampel suara sebagai profil lokal & pilih suara neural Gemini untuk TTS (catatan: Gemini API standar belum mendukung kloning bobot suara mentah zero-shot).",
+                    text = tr.ttsNote,
                     fontSize = 11.sp,
                     color = p.textMuted
                 )
@@ -1213,13 +1232,13 @@ private fun VoiceTtsDialog(
                 OutlinedTextField(
                     value = profileName,
                     onValueChange = { profileName = it },
-                    label = { Text("Nama Profil Suara", fontSize = 12.sp) },
+                    label = { Text(tr.ttsProfileName, fontSize = 12.sp) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
                 )
 
-                Text("Karakter Suara Gemini", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.textMuted)
+                Text(tr.ttsVoiceLabel, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.textMuted)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1287,7 +1306,7 @@ private fun VoiceTtsDialog(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(4.dp))
-                        Text(if (isRecording) "Stop" else "Rekam", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(if (isRecording) tr.ttsStop else tr.ttsRecord, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
 
                     OutlinedButton(
@@ -1297,12 +1316,12 @@ private fun VoiceTtsDialog(
                         border = androidx.compose.foundation.BorderStroke(1.dp, p.border),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
                     ) {
-                        Text("Impor Audio", fontSize = 12.sp, color = p.textPrimary)
+                        Text(tr.ttsImport, fontSize = 12.sp, color = p.textPrimary)
                     }
                 }
 
                 if (profiles.isNotEmpty()) {
-                    Text("Profil Tersimpan", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.textMuted)
+                    Text(tr.ttsSavedProfiles, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.textMuted)
                     profiles.forEach { prof ->
                         val active = selectedProfile?.id == prof.id
                         Row(
@@ -1347,7 +1366,7 @@ private fun VoiceTtsDialog(
                 OutlinedTextField(
                     value = ttsText,
                     onValueChange = { ttsText = it },
-                    label = { Text("Teks ke Suara (TTS)", fontSize = 12.sp) },
+                    label = { Text(tr.ttsInputLabel, fontSize = 12.sp) },
                     minLines = 2,
                     maxLines = 4,
                     modifier = Modifier.fillMaxWidth(),
@@ -1386,7 +1405,7 @@ private fun VoiceTtsDialog(
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = p.onAccent)
                         Spacer(Modifier.width(8.dp))
                     }
-                    Text(if (isGenerating) "Memproses..." else "Buat Audio TTS", fontWeight = FontWeight.Bold)
+                    Text(if (isGenerating) tr.ttsProcessing else tr.ttsGenerate, fontWeight = FontWeight.Bold)
                 }
 
                 lastWavFile?.let { wav ->
@@ -1402,13 +1421,13 @@ private fun VoiceTtsDialog(
                         ) {
                             Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp), tint = p.accent)
                             Spacer(Modifier.width(4.dp))
-                            Text("Putar", fontSize = 12.sp, color = p.accent)
+                            Text(tr.ttsPlay, fontSize = 12.sp, color = p.accent)
                         }
                         Button(
                             onClick = {
                                 GeminiMediaClient.saveWavToMusic(ctx, wav)
                                     .onSuccess { path ->
-                                        Toast.makeText(ctx, "Disimpan ke $path", Toast.LENGTH_LONG).show()
+                                        Toast.makeText(ctx, "${tr.ttsSavedTo} $path", Toast.LENGTH_LONG).show()
                                         statusMsg = "Tersimpan: $path"
                                     }
                                     .onFailure { errorMsg = it.message }
@@ -1419,7 +1438,7 @@ private fun VoiceTtsDialog(
                         ) {
                             Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Unduh WAV", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(tr.ttsDownloadWav, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
