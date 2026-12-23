@@ -14,6 +14,7 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.TextView
 import com.suaralive.translator.model.SubtitleFontFamily
 import com.suaralive.translator.model.SupportedOptions
@@ -29,6 +30,7 @@ class FloatingOverlayManager(
     private val context: Context,
     private val onStartStopClicked: () -> Unit,
     private val onTargetLanguageChanged: (String) -> Unit,
+    private val onSettingsChanged: (Boolean, Float, Float, SubtitleFontFamily) -> Unit,
     private val onCloseRequested: () -> Unit
 ) {
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -40,6 +42,12 @@ class FloatingOverlayManager(
     private var langPickerRow: HorizontalScrollView? = null
     private var langChipContainer: LinearLayout? = null
     private var isLangPickerOpen = false
+    private var settingsPanel: LinearLayout? = null
+    private var isSettingsOpen = false
+    private var echoToggleBtn: TextView? = null
+    private var opacityLabelTv: TextView? = null
+    private var fontSizeLabelTv: TextView? = null
+    private var fontChipRow: LinearLayout? = null
     private var statusLabel: TextView? = null
     private var actionButton: TextView? = null
     private var subtitleContainer: LinearLayout? = null
@@ -50,6 +58,7 @@ class FloatingOverlayManager(
     private var isShowing = false
     private var isTranslating = false
     private var showOriginal = true
+    private var echoTarget = false
     private var opacity = 0.86f
     private var fontSizeSp = 15f
     private var fontFamily = SubtitleFontFamily.SANS
@@ -60,6 +69,7 @@ class FloatingOverlayManager(
         fontSizeSp: Float,
         fontFamily: SubtitleFontFamily,
         showOriginal: Boolean,
+        echoTarget: Boolean,
         langCode: String,
         translating: Boolean
     ) {
@@ -68,6 +78,7 @@ class FloatingOverlayManager(
             this.fontSizeSp = fontSizeSp
             this.fontFamily = fontFamily
             this.showOriginal = showOriginal
+            this.echoTarget = echoTarget
             this.currentLangCode = langCode.uppercase()
             this.isTranslating = translating
 
@@ -121,7 +132,11 @@ class FloatingOverlayManager(
                 setOnClickListener {
                     isLangPickerOpen = !isLangPickerOpen
                     langPickerRow?.visibility = if (isLangPickerOpen) View.VISIBLE else View.GONE
-                    if (isLangPickerOpen) rebuildLangChips()
+                    if (isLangPickerOpen) {
+                        isSettingsOpen = false
+                        settingsPanel?.visibility = View.GONE
+                        rebuildLangChips()
+                    }
                 }
             }
             langBadge = badge
@@ -152,6 +167,22 @@ class FloatingOverlayManager(
             }
             actionButton = btnAction
 
+            val btnSettings = TextView(context).apply {
+                text = "⚙"
+                setTextColor(Color.parseColor("#94A3B8"))
+                textSize = 13f
+                setPadding(dp(6), dp(2), dp(6), dp(2))
+                setOnClickListener {
+                    isSettingsOpen = !isSettingsOpen
+                    settingsPanel?.visibility = if (isSettingsOpen) View.VISIBLE else View.GONE
+                    if (isSettingsOpen) {
+                        isLangPickerOpen = false
+                        langPickerRow?.visibility = View.GONE
+                        rebuildFontChips()
+                    }
+                }
+            }
+
             val btnClose = TextView(context).apply {
                 text = "✕"
                 setTextColor(Color.parseColor("#64748B"))
@@ -165,6 +196,7 @@ class FloatingOverlayManager(
             header.addView(badge)
             header.addView(statusTv)
             header.addView(btnAction)
+            header.addView(btnSettings)
             header.addView(btnClose)
 
             val subBox = LinearLayout(context).apply {
@@ -214,6 +246,11 @@ class FloatingOverlayManager(
             }
             langPickerRow = pickerScroll
             container.addView(pickerScroll)
+
+            val panel = buildSettingsPanel()
+            settingsPanel = panel
+            container.addView(panel)
+
             container.addView(subBox)
 
             val lp = WindowManager.LayoutParams(
@@ -401,6 +438,170 @@ class FloatingOverlayManager(
                     isLangPickerOpen = false
                     langPickerRow?.visibility = View.GONE
                     onTargetLanguageChanged(lang.code)
+                }
+            }
+            row.addView(chip)
+        }
+    }
+
+
+    private fun buildSettingsPanel(): LinearLayout {
+        val panel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(12).toFloat()
+                setColor(Color.argb(180, 15, 28, 46))
+                setStroke(dp(1), Color.argb(70, 92, 225, 245))
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(6) }
+        }
+
+        // Row 1: Echo Bahasa Target toggle
+        val echoRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(6) }
+        }
+        val echoLbl = TextView(context).apply {
+            text = "Echo Bahasa Target"
+            setTextColor(Color.parseColor("#CBD5E1"))
+            textSize = 10.5f
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val echoBtn = TextView(context).apply {
+            textSize = 10f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(dp(10), dp(3), dp(10), dp(3))
+            setOnClickListener {
+                echoTarget = !echoTarget
+                updateEchoButtonStyle()
+                onSettingsChanged(echoTarget, opacity, fontSizeSp, fontFamily)
+            }
+        }
+        echoToggleBtn = echoBtn
+        updateEchoButtonStyle()
+        echoRow.addView(echoLbl)
+        echoRow.addView(echoBtn)
+        panel.addView(echoRow)
+
+        // Row 2: Opacity SeekBar (35%..100%)
+        val opLbl = TextView(context).apply {
+            text = "Transparansi Overlay: ${(opacity * 100).roundToInt()}%"
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 10f
+        }
+        opacityLabelTv = opLbl
+        val opSeek = SeekBar(context).apply {
+            max = 65
+            progress = ((opacity.coerceIn(0.35f, 1f) - 0.35f) * 100).roundToInt()
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, prog: Int, fromUser: Boolean) {
+                    if (!fromUser) return
+                    opacity = (0.35f + prog / 100f).coerceIn(0.35f, 1f)
+                    opLbl.text = "Transparansi Overlay: ${(opacity * 100).roundToInt()}%"
+                    rootView?.background = makeCardBackground(opacity, isTranslating)
+                    onSettingsChanged(echoTarget, opacity, fontSizeSp, fontFamily)
+                }
+                override fun onStartTrackingTouch(sb: SeekBar?) {}
+                override fun onStopTrackingTouch(sb: SeekBar?) {}
+            })
+        }
+        panel.addView(opLbl)
+        panel.addView(opSeek)
+
+        // Row 3: Font Size SeekBar (10..28 sp)
+        val fsLbl = TextView(context).apply {
+            text = "Ukuran Font Subtitle: ${fontSizeSp.roundToInt()} sp"
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 10f
+            setPadding(0, dp(4), 0, 0)
+        }
+        fontSizeLabelTv = fsLbl
+        val fsSeek = SeekBar(context).apply {
+            max = 18
+            progress = (fontSizeSp.roundToInt() - 10).coerceIn(0, 18)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, prog: Int, fromUser: Boolean) {
+                    if (!fromUser) return
+                    fontSizeSp = (10 + prog).toFloat()
+                    fsLbl.text = "Ukuran Font Subtitle: ${fontSizeSp.roundToInt()} sp"
+                    originalTextView?.textSize = (fontSizeSp - 2.5f).coerceAtLeast(10f)
+                    translatedTextView?.textSize = fontSizeSp
+                    onSettingsChanged(echoTarget, opacity, fontSizeSp, fontFamily)
+                }
+                override fun onStartTrackingTouch(sb: SeekBar?) {}
+                override fun onStopTrackingTouch(sb: SeekBar?) {}
+            })
+        }
+        panel.addView(fsLbl)
+        panel.addView(fsSeek)
+
+        // Row 4: Font Family Chips
+        val ffLbl = TextView(context).apply {
+            text = "Jenis Font Subtitle"
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 10f
+            setPadding(0, dp(4), 0, dp(4))
+        }
+        val chips = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        fontChipRow = chips
+        val ffScroll = HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(chips)
+        }
+        panel.addView(ffLbl)
+        panel.addView(ffScroll)
+        rebuildFontChips()
+        return panel
+    }
+
+    private fun updateEchoButtonStyle() {
+        val btn = echoToggleBtn ?: return
+        btn.text = if (echoTarget) "ON" else "OFF"
+        btn.setTextColor(if (echoTarget) Color.parseColor("#08111E") else Color.parseColor("#CBD5E1"))
+        btn.background = makePillBackground(
+            if (echoTarget) Color.parseColor("#5CE1F5")
+            else Color.argb(140, 51, 65, 85)
+        )
+    }
+
+    private fun rebuildFontChips() {
+        val row = fontChipRow ?: return
+        row.removeAllViews()
+        SubtitleFontFamily.entries.forEach { fam ->
+            val active = fam == fontFamily
+            val chip = TextView(context).apply {
+                text = fam.label.substringBefore(" ")
+                setTextColor(if (active) Color.parseColor("#08111E") else Color.parseColor("#E2E8F0"))
+                textSize = 10f
+                typeface = resolveTypeface(fam, bold = active)
+                setPadding(dp(9), dp(4), dp(9), dp(4))
+                background = makePillBackground(
+                    if (active) Color.parseColor("#F2D28B")
+                    else Color.argb(135, 30, 48, 72)
+                )
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = dp(5) }
+                setOnClickListener {
+                    fontFamily = fam
+                    originalTextView?.typeface = resolveTypeface(fam, bold = false)
+                    translatedTextView?.typeface = resolveTypeface(fam, bold = true)
+                    rebuildFontChips()
+                    onSettingsChanged(echoTarget, opacity, fontSizeSp, fontFamily)
                 }
             }
             row.addView(chip)

@@ -179,6 +179,27 @@ class TranslationForegroundService : Service() {
                 onTargetLanguageChanged = { newCode ->
                     switchTargetLanguage(newCode)
                 },
+                onSettingsChanged = { echo, op, fs, ff ->
+                    val echoChanged = currentSettings.echoTargetLanguage != echo
+                    currentSettings = currentSettings.copy(
+                        echoTargetLanguage = echo,
+                        overlayOpacity = op,
+                        overlayFontSizeSp = fs,
+                        overlayFontFamily = ff
+                    )
+                    getSharedPreferences("la2ng_prefs", Context.MODE_PRIVATE).edit()
+                        .putBoolean("echo_target", echo)
+                        .putFloat("opacity", op)
+                        .putFloat("font_size", fs)
+                        .putString("font_family", ff.name)
+                        .apply()
+                    if (echoChanged && userRequestedRunning) {
+                        inBuffer.clear()
+                        outBuffer.clear()
+                        geminiClient?.disconnect()
+                        connectGemini()
+                    }
+                },
                 onCloseRequested = {
                     closeEverything()
                     stopSelf()
@@ -191,6 +212,7 @@ class TranslationForegroundService : Service() {
             fontSizeSp = currentSettings.overlayFontSizeSp,
             fontFamily = currentSettings.overlayFontFamily,
             showOriginal = currentSettings.showOriginalText,
+            echoTarget = currentSettings.echoTargetLanguage,
             langCode = currentSettings.targetLanguageCode,
             translating = _isTranslating.value
         )
