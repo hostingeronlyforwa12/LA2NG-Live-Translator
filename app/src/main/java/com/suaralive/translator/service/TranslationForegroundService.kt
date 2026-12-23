@@ -422,8 +422,7 @@ class TranslationForegroundService : Service() {
         super.onDestroy()
     }
 
-    private fun createNotificationChannel()
-        historyStore = TranscriptHistoryStore(this) {
+    private fun createNotificationChannel() {
         val channel = NotificationChannel(
             CHANNEL_ID,
             "LA2NG Live Subtitle",
