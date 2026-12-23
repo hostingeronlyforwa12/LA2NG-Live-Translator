@@ -416,8 +416,8 @@ class TranslationForegroundService : Service() {
         val softSentenceBreak = sb.length > (maxChars * 0.72f).toInt() &&
             Regex("^[\\s]*[.?!]\\s*").containsMatchIn(cleanChunk)
 
-        if (exceedsLimit || softSentenceBreak) {
-            // Reset KEDUA buffer bersamaan agar baris asli & terjemahan tidak pernah geser/bocor
+        // Hanya reset KEDUA buffer bersamaan saat bahasa target (outBuffer) penuh
+        if (!isInput && (exceedsLimit || softSentenceBreak)) {
             flushActiveBuffersToHistory()
         }
         if (sb.isEmpty()) {
