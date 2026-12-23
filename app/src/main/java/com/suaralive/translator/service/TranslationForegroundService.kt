@@ -286,14 +286,14 @@ class TranslationForegroundService : Service() {
                 startAudioCapture()
             },
             onInputTranscript = { chunk ->
-                appendPaged(inBuffer, chunk, MAX_PAGE_ORIG_CHARS, saveHistoryOnReset = false)
+                appendSynced(inBuffer, chunk, MAX_PAGE_ORIG_CHARS, isInput = true)
                 overlayManager?.updateSubtitles(
                     tidySubtitle(inBuffer.toString()),
                     tidySubtitle(outBuffer.toString())
                 )
             },
             onOutputTranscript = { chunk ->
-                appendPaged(outBuffer, chunk, MAX_PAGE_TRANS_CHARS, saveHistoryOnReset = true)
+                appendSynced(outBuffer, chunk, MAX_PAGE_TRANS_CHARS, isInput = false)
                 overlayManager?.updateSubtitles(
                     tidySubtitle(inBuffer.toString()),
                     tidySubtitle(outBuffer.toString())
@@ -400,19 +400,25 @@ class TranslationForegroundService : Service() {
         outBuffer.clear()
     }
 
-    private fun appendPaged(
+    /**
+     * Menjaga teks asli (inBuffer) dan teks terjemahan (outBuffer) SELALU sinkron:
+     * tidak pernah menghapus salah satu buffer sendirian. Saat salah satu mencapai batas
+     * halaman, keduanya di-flush ke riwayat dan direset bersamaan.
+     */
+    private fun appendSynced(
         sb: StringBuilder,
         chunk: String,
         maxChars: Int,
-        saveHistoryOnReset: Boolean
+        isInput: Boolean
     ) {
         val cleanChunk = chunk.replace(Regex("\\s+"), " ")
-        if (sb.isNotEmpty() && sb.length + cleanChunk.length > maxChars) {
-            if (saveHistoryOnReset) {
-                flushActiveBuffersToHistory()
-            } else {
-                sb.clear()
-            }
+        val exceedsLimit = sb.isNotEmpty() && (sb.length + cleanChunk.length > maxChars)
+        val softSentenceBreak = sb.length > (maxChars * 0.72f).toInt() &&
+            Regex("^[\\s]*[.?!]\\s*").containsMatchIn(cleanChunk)
+
+        if (exceedsLimit || softSentenceBreak) {
+            // Reset KEDUA buffer bersamaan agar baris asli & terjemahan tidak pernah geser/bocor
+            flushActiveBuffersToHistory()
         }
         if (sb.isEmpty()) {
             sb.append(cleanChunk.trimStart())
