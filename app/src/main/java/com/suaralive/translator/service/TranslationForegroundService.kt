@@ -233,7 +233,7 @@ class TranslationForegroundService : Service() {
         if (currentSettings.notificationsEnabled) {
             updateNotification("Live subtitle aktif (${currentSettings.targetLanguageCode.uppercase()})")
         }
-        activeSessionId = historyStore.startNewSession(currentSettings.targetLanguageCode)
+        activeSessionId = java.util.UUID.randomUUID().toString()
         startSenderLoop()
         connectGemini()
     }
@@ -254,7 +254,7 @@ class TranslationForegroundService : Service() {
             if (currentSettings.notificationsEnabled) {
                 updateNotification("Live subtitle aktif (${newCode.uppercase()})")
             }
-            activeSessionId = historyStore.startNewSession(newCode)
+            flushActiveBuffersToHistory()
             reconnectSoon()
         } else {
             _statusText.value = "Target: ${newCode.uppercase()} (Standby)"
@@ -298,20 +298,7 @@ class TranslationForegroundService : Service() {
                 )
             },
             onTurnComplete = {
-                val orig = inBuffer.toString().trim()
-                val trans = outBuffer.toString().trim()
-                if (orig.isNotEmpty() || trans.isNotEmpty()) {
-                    val item = TranscriptItem(
-                        timestamp = timeFmt.format(Date()),
-                        originalText = orig.ifEmpty { "—" },
-                        translatedText = trans.ifEmpty { "—" }
-                    )
-                    _transcripts.value = (_transcripts.value + item).takeLast(80)
-                    val sid = activeSessionId ?: historyStore.startNewSession(currentSettings.targetLanguageCode).also { activeSessionId = it }
-                    historyStore.appendItem(sid, item, currentSettings.targetLanguageCode)
-                }
-                inBuffer.clear()
-                outBuffer.clear()
+                flushActiveBuffersToHistory()
             },
             onGoAway = {
                 if (userRequestedRunning) {
@@ -376,8 +363,8 @@ class TranslationForegroundService : Service() {
         geminiClient?.sendAudioStreamEnd()
         geminiClient?.disconnect()
         geminiClient = null
-        inBuffer.clear()
-        outBuffer.clear()
+        flushActiveBuffersToHistory()
+        activeSessionId = null
         overlayManager?.setTranslatingState(false, "Standby")
         if (currentSettings.notificationsEnabled) {
             updateNotification("Overlay standby • Ketuk Start di layar")
@@ -394,6 +381,23 @@ class TranslationForegroundService : Service() {
         mediaProjection = null
     }
 
+    private fun flushActiveBuffersToHistory() {
+        val orig = tidySubtitle(inBuffer.toString())
+        val trans = tidySubtitle(outBuffer.toString())
+        if (orig.isNotEmpty() || trans.isNotEmpty()) {
+            val item = TranscriptItem(
+                timestamp = timeFmt.format(Date()),
+                originalText = orig.ifEmpty { "—" },
+                translatedText = trans.ifEmpty { "—" }
+            )
+            _transcripts.value = (_transcripts.value + item).takeLast(80)
+            val sid = activeSessionId ?: java.util.UUID.randomUUID().toString().also { activeSessionId = it }
+            historyStore.appendItem(sid, item, currentSettings.targetLanguageCode)
+        }
+        inBuffer.clear()
+        outBuffer.clear()
+    }
+
     private fun appendPaged(
         sb: StringBuilder,
         chunk: String,
@@ -403,19 +407,7 @@ class TranslationForegroundService : Service() {
         val cleanChunk = chunk.replace(Regex("\\s+"), " ")
         if (sb.isNotEmpty() && sb.length + cleanChunk.length > maxChars) {
             if (saveHistoryOnReset) {
-                val orig = inBuffer.toString().trim()
-                val trans = outBuffer.toString().trim()
-                if (orig.isNotEmpty() || trans.isNotEmpty()) {
-                    val item = TranscriptItem(
-                        timestamp = timeFmt.format(Date()),
-                        originalText = orig.ifEmpty { "—" },
-                        translatedText = trans.ifEmpty { "—" }
-                    )
-                    _transcripts.value = (_transcripts.value + item).takeLast(80)
-                }
-                // Hapus kedua buffer agar langsung mulai halaman subtitle baru yang bersih
-                inBuffer.clear()
-                outBuffer.clear()
+                flushActiveBuffersToHistory()
             } else {
                 sb.clear()
             }

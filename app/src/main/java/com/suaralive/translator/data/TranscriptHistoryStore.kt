@@ -53,7 +53,7 @@ class TranscriptHistoryStore(context: Context) {
                         )
                     )
                 }
-            }.sortedByDescending { it.startedAt }
+            }.filter { it.items.isNotEmpty() }.sortedByDescending { it.startedAt }
         }.getOrDefault(emptyList())
     }
 

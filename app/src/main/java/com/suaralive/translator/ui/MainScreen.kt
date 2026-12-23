@@ -302,7 +302,7 @@ fun MainScreen(
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(tr.settingsTitle, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                                    Text("LA2NG Live v11.0", fontSize = 11.sp, color = p.textMuted)
+                                    Text("LA2NG Live v12.0", fontSize = 11.sp, color = p.textMuted)
                                 }
                                 IconButton(onClick = { scope.launch { drawerState.close() } }) {
                                     Icon(Icons.Default.Close, contentDescription = "Tutup", tint = p.textMuted)
@@ -463,7 +463,7 @@ fun MainScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = tr.appSubtitle,
+                                    text = "Ultra-Low Latency Subtitle",
                                     fontSize = 10.5.sp,
                                     color = p.textMuted,
                                     maxLines = 1,
@@ -511,17 +511,18 @@ fun MainScreen(
                                     )
                                 }
                             }
-                            IconButton(
-                                onClick = {
-                                    historySessions = historyStore.loadSessions()
-                                    selectedSession = null
-                                    showHistoryDialog = true
-                                },
+                            Box(
                                 modifier = Modifier
                                     .size(38.dp)
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(p.surfaceHigh)
                                     .border(1.dp, p.border, RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        historySessions = historyStore.loadSessions()
+                                        selectedSession = null
+                                        showHistoryDialog = true
+                                    },
+                                contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.History,
@@ -530,13 +531,14 @@ fun MainScreen(
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
-                            IconButton(
-                                onClick = { scope.launch { drawerState.open() } },
+                            Box(
                                 modifier = Modifier
                                     .size(38.dp)
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(p.surfaceHigh)
                                     .border(1.dp, p.border, RoundedCornerShape(12.dp))
+                                    .clickable { scope.launch { drawerState.open() } },
+                                contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Menu,
