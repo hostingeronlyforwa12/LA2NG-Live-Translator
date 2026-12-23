@@ -185,12 +185,8 @@ fun MainScreen(
             confirmButton = {
                 if (viewing != null && viewing.items.isNotEmpty()) {
                     TextButton(onClick = {
-                        val fullText = viewing.items.joinToString("
-
-") {
-                            "[${it.timestamp}]
-Asli: ${it.originalText}
-Terjemahan: ${it.translatedText}"
+                        val fullText = viewing.items.joinToString("\n\n") {
+                            "[${it.timestamp}]\nAsli: ${it.originalText}\nTerjemahan: ${it.translatedText}"
                         }
                         val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         cm.setPrimaryClip(ClipData.newPlainText("LA2NG Transcript", fullText))
