@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.suaralive.translator"
+    namespace = "com.la2nglive.translator"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.suaralive.translator"
+        applicationId = "com.la2nglive.translator"
         minSdk = 29 // Android 10+ required for AudioPlaybackCaptureConfiguration
         targetSdk = 35
         versionCode = 16

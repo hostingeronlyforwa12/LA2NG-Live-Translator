@@ -91,7 +91,7 @@ Aplikasi Android native berbasis **Kotlin & Jetpack Compose** untuk menerjemahka
 │   ├── build.gradle.kts        # Konfigurasi Android (compileSdk/targetSdk 35, minSdk 29, v16.0.0)
 │   └── src/main/
 │       ├── AndroidManifest.xml # Izin overlay, mic, dan FGS mediaProjection|microphone
-│       ├── java/com/suaralive/translator/
+│       ├── java/com/la2nglive/translator/
 │       │   ├── MainActivity.kt
 │       │   ├── audio/          # InternalAudioCaptureManager, VoiceProfileManager
 │       │   ├── data/           # TranscriptHistoryStore
