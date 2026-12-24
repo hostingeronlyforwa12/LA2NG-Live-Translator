@@ -293,10 +293,12 @@ class TranslationForegroundService : Service() {
                         openAiKey = currentSettings.openAiApiKey.trim(),
                         pcm16kBytes = pcm
                     )
-                    val heard = whisperRes.getOrElse { err ->
-                        overlayManager?.updateStatus(err.message?.take(28) ?: "Error STT")
+                    val wErr = whisperRes.exceptionOrNull()
+                    if (wErr != null) {
+                        overlayManager?.updateStatus(wErr.message?.take(28) ?: "Error STT")
                         continue
-                    }.trim()
+                    }
+                    val heard = whisperRes.getOrNull().orEmpty().trim()
                     if (heard.isEmpty()) continue
                     if (currentSettings.englishArabicOnly && containsDisallowedScript(heard)) continue
 
@@ -308,10 +310,12 @@ class TranslationForegroundService : Service() {
                         targetLangCode = currentSettings.targetLanguageCode,
                         enArOnly = currentSettings.englishArabicOnly
                     )
-                    val translated = transRes.getOrElse { err ->
-                        overlayManager?.updateStatus(err.message?.take(28) ?: "Error AI")
+                    val tErr = transRes.exceptionOrNull()
+                    if (tErr != null) {
+                        overlayManager?.updateStatus(tErr.message?.take(28) ?: "Error AI")
                         continue
-                    }.trim()
+                    }
+                    val translated = transRes.getOrNull().orEmpty().trim()
                     if (translated.isEmpty()) continue
 
                     inBuffer.clear()
