@@ -96,7 +96,24 @@ data class UiStrings(
     val ttsProcessing: String,
     val ttsPlay: String,
     val ttsDownloadWav: String,
-    val ttsSavedTo: String
+    val ttsSavedTo: String,
+    val resetSettingsTitle: String,
+    val resetSettingsSub: String,
+    val resetConfirmTitle: String,
+    val resetConfirmBody: String,
+    val resetConfirmBtn: String,
+    val cancelBtn: String,
+    val resetDoneToast: String,
+    val donateTitle: String,
+    val donateSub: String,
+    val ttsRecordingMsg: String,
+    val ttsGeneratingMsg: String,
+    val ttsReadyMsg: String,
+    val ttsSavedBadge: String,
+    val ttsStopLabel: String,
+    val ttsMicPermError: String,
+    val ttsGenError: String,
+    val imgErrMsg: String
 )
 
 fun stringsFor(lang: UiLanguage): UiStrings = when (lang) {
@@ -177,7 +194,24 @@ fun stringsFor(lang: UiLanguage): UiStrings = when (lang) {
         ttsProcessing = "Memproses...",
         ttsPlay = "Putar",
         ttsDownloadWav = "Unduh WAV",
-        ttsSavedTo = "Disimpan ke"
+        ttsSavedTo = "Disimpan ke",
+        resetSettingsTitle = "Reset Pengaturan",
+        resetSettingsSub = "Kembalikan semua tampilan & opsi ke bawaan",
+        resetConfirmTitle = "Reset Pengaturan?",
+        resetConfirmBody = "Semua pengaturan tampilan, bahasa, & audio akan kembali ke default. API Key kamu tetap aman tersimpan.",
+        resetConfirmBtn = "Reset",
+        cancelBtn = "Batal",
+        resetDoneToast = "Pengaturan dikembalikan ke bawaan!",
+        donateTitle = "Dukung Pengembang",
+        donateSub = "Traktir kopi lewat halaman dukungan",
+        ttsRecordingMsg = "Merekam sampel suara...",
+        ttsGeneratingMsg = "Menghasilkan audio WAV...",
+        ttsReadyMsg = "Audio siap diputar & diunduh!",
+        ttsSavedBadge = "Tersimpan!",
+        ttsStopLabel = "Stop",
+        ttsMicPermError = "Izin mikrofon diperlukan untuk merekam suara.",
+        ttsGenError = "Gagal membuat audio TTS.",
+        imgErrMsg = "Gagal menerjemahkan gambar."
     )
     UiLanguage.EN -> UiStrings(
         settingsTitle = "Settings",
@@ -256,7 +290,24 @@ fun stringsFor(lang: UiLanguage): UiStrings = when (lang) {
         ttsProcessing = "Processing...",
         ttsPlay = "Play",
         ttsDownloadWav = "Download WAV",
-        ttsSavedTo = "Saved to"
+        ttsSavedTo = "Saved to",
+        resetSettingsTitle = "Reset Settings",
+        resetSettingsSub = "Restore all appearance & options to defaults",
+        resetConfirmTitle = "Reset Settings?",
+        resetConfirmBody = "Appearance, language, and audio options will return to defaults. Your saved API Key stays intact.",
+        resetConfirmBtn = "Reset",
+        cancelBtn = "Cancel",
+        resetDoneToast = "Settings restored to defaults!",
+        donateTitle = "Support Developer",
+        donateSub = "Buy a coffee on the support page",
+        ttsRecordingMsg = "Recording voice sample...",
+        ttsGeneratingMsg = "Generating WAV audio...",
+        ttsReadyMsg = "Audio ready to play & download!",
+        ttsSavedBadge = "Saved!",
+        ttsStopLabel = "Stop",
+        ttsMicPermError = "Microphone permission is required to record.",
+        ttsGenError = "Failed to generate TTS audio.",
+        imgErrMsg = "Failed to translate image."
     )
     UiLanguage.JA -> UiStrings(
         settingsTitle = "設定",
@@ -335,7 +386,24 @@ fun stringsFor(lang: UiLanguage): UiStrings = when (lang) {
         ttsProcessing = "生成中...",
         ttsPlay = "再生",
         ttsDownloadWav = "WAV保存",
-        ttsSavedTo = "保存先:"
+        ttsSavedTo = "保存先:",
+        resetSettingsTitle = "設定をリセット",
+        resetSettingsSub = "表示とオプションを初期状態に戻す",
+        resetConfirmTitle = "設定をリセットしますか？",
+        resetConfirmBody = "表示・言語・音声設定が初期化されます。保存済みのAPIキーは保持されます。",
+        resetConfirmBtn = "リセット",
+        cancelBtn = "キャンセル",
+        resetDoneToast = "設定を初期化しました！",
+        donateTitle = "開発者を支援",
+        donateSub = "サポートページで応援する",
+        ttsRecordingMsg = "音声サンプルを録音中...",
+        ttsGeneratingMsg = "WAV音声を生成中...",
+        ttsReadyMsg = "再生・保存の準備ができました！",
+        ttsSavedBadge = "保存済み!",
+        ttsStopLabel = "停止",
+        ttsMicPermError = "録音にはマイク権限が必要です。",
+        ttsGenError = "TTS音声の生成に失敗しました。",
+        imgErrMsg = "画像の翻訳に失敗しました。"
     )
     UiLanguage.AR -> UiStrings(
         settingsTitle = "الإعدادات",
@@ -414,6 +482,23 @@ fun stringsFor(lang: UiLanguage): UiStrings = when (lang) {
         ttsProcessing = "جارٍ المعالجة...",
         ttsPlay = "تشغيل",
         ttsDownloadWav = "تنزيل WAV",
-        ttsSavedTo = "تم الحفظ في"
+        ttsSavedTo = "تم الحفظ في",
+        resetSettingsTitle = "إعادة ضبط الإعدادات",
+        resetSettingsSub = "استعادة المظهر والخيارات الافتراضية",
+        resetConfirmTitle = "إعادة ضبط الإعدادات؟",
+        resetConfirmBody = "ستعود خيارات المظهر واللغة والصوت إلى الوضع الافتراضي مع الاحتفاظ بمفتاح API المحفوظ.",
+        resetConfirmBtn = "إعادة ضبط",
+        cancelBtn = "إلغاء",
+        resetDoneToast = "تمت استعادة الإعدادات الافتراضية!",
+        donateTitle = "ادعم المطوّر",
+        donateSub = "ساهم في تطوير التطبيق عبر صفحة الدعم",
+        ttsRecordingMsg = "جارٍ تسجيل عينة الصوت...",
+        ttsGeneratingMsg = "جارٍ إنشاء صوت WAV...",
+        ttsReadyMsg = "الصوت جاهز للتشغيل والتنزيل!",
+        ttsSavedBadge = "تم الحفظ!",
+        ttsStopLabel = "إيقاف",
+        ttsMicPermError = "إذن الميكروفون مطلوب للتسجيل.",
+        ttsGenError = "فشل إنشاء صوت TTS.",
+        imgErrMsg = "فشلت ترجمة الصورة."
     )
 }

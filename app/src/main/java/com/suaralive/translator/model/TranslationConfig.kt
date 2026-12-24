@@ -37,7 +37,12 @@ object SupportedOptions {
         LanguageOption("zh", "中文 (Mandarin)", "ZH"),
         LanguageOption("es", "Español (Spanish)", "ES"),
         LanguageOption("ar", "العربية (Arabic)", "AR"),
-        LanguageOption("fr", "Français (French)", "FR")
+        LanguageOption("fr", "Français (French)", "FR"),
+        LanguageOption("tl", "Tagalog (Filipino)", "TL"),
+        LanguageOption("th", "ไทย (Thai)", "TH"),
+        LanguageOption("it", "Italiano (Italian)", "IT"),
+        LanguageOption("ru", "Русский (Russian)", "RU"),
+        LanguageOption("de", "Deutsch (German)", "DE")
     )
 }
 

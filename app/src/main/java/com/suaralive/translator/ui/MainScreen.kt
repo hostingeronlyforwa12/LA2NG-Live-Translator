@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.widget.Toast
@@ -26,7 +27,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.HelpOutline
@@ -134,6 +138,7 @@ fun MainScreen(
     val tr = remember(uiLanguage) { stringsFor(uiLanguage) }
     var showImageDialog by remember { mutableStateOf(false) }
     var showVoiceTtsDialog by remember { mutableStateOf(false) }
+    var showResetDialog by remember { mutableStateOf(false) }
 
     if (showHistoryDialog) {
         val viewing = selectedSession
@@ -153,7 +158,7 @@ fun MainScreen(
                         Icon(Icons.Default.History, contentDescription = null, tint = p.accentAlt)
                     }
                     Text(
-                        if (viewing != null) "${viewing.title} (${viewing.targetLangCode})" else "Riwayat Transkrip",
+                        if (viewing != null) "${viewing.title} (${viewing.targetLangCode})" else tr.historyTitle,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = p.textPrimary
@@ -273,6 +278,56 @@ fun MainScreen(
         )
     }
 
+    if (showResetDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetDialog = false },
+            containerColor = p.surface,
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Default.RestartAlt, contentDescription = null, tint = Color(0xFFFCA5A5))
+                    Text(tr.resetConfirmTitle, fontWeight = FontWeight.Bold, color = p.textPrimary, fontSize = 17.sp)
+                }
+            },
+            text = {
+                Text(tr.resetConfirmBody, fontSize = 13.sp, color = p.textMuted, lineHeight = 18.sp)
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val savedKey = if (rememberKey) apiKey else ""
+                    prefs.edit().clear().apply()
+                    if (rememberKey && savedKey.isNotBlank()) {
+                        prefs.edit().putBoolean("remember_key", true).putString("api_key", savedKey).apply()
+                    }
+                    uiLanguage = UiLanguage.ID
+                    onThemeChange(AppThemeMode.MIDNIGHT_CYAN)
+                    targetLang = "id"
+                    sourceMode = AudioSourceMode.INTERNAL_AUDIO
+                    showOriginal = true
+                    echoTarget = false
+                    enArOnly = false
+                    notificationsEnabled = true
+                    showApiKeyField = true
+                    overlayOpacity = 0.86f
+                    overlayFontSize = 15f
+                    overlayFontFamily = SubtitleFontFamily.SANS
+                    showResetDialog = false
+                    scope.launch { drawerState.close() }
+                    Toast.makeText(ctx, tr.resetDoneToast, Toast.LENGTH_SHORT).show()
+                }) {
+                    Text(tr.resetConfirmBtn, color = Color(0xFFFCA5A5), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetDialog = false }) {
+                    Text(tr.cancelBtn, color = p.textMuted)
+                }
+            }
+        )
+    }
+
     // Right-side Drawer (menu baris 3 di pojok kanan)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         ModalNavigationDrawer(
@@ -303,7 +358,7 @@ fun MainScreen(
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(tr.settingsTitle, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                                    Text("LA2NG Live v15.0", fontSize = 11.sp, color = p.textMuted)
+                                    Text("LA2NG Live v16.0", fontSize = 11.sp, color = p.textMuted)
                                 }
                                 IconButton(onClick = { scope.launch { drawerState.close() } }) {
                                     Icon(Icons.Default.Close, contentDescription = "Tutup", tint = p.textMuted)
@@ -414,6 +469,51 @@ fun MainScreen(
                                     prefs.edit().putBoolean("show_api_key_field", it).apply()
                                 }
                             )
+
+                            HorizontalDivider(color = p.border)
+
+                            // Reset Pengaturan
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(p.surfaceHigh)
+                                    .border(1.dp, p.border, RoundedCornerShape(12.dp))
+                                    .clickable { showResetDialog = true }
+                                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(Icons.Default.RestartAlt, contentDescription = null, tint = Color(0xFFFCA5A5), modifier = Modifier.size(20.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(tr.resetSettingsTitle, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFFCA5A5))
+                                    Text(tr.resetSettingsSub, fontSize = 10.5.sp, color = p.textMuted, lineHeight = 13.sp)
+                                }
+                            }
+
+                            // Donasi / Dukung Pengembang (tanpa menampilkan URL mentah)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(p.accent.copy(alpha = 0.14f))
+                                    .border(1.dp, p.accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        runCatching {
+                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://saweria.co/la2ng"))
+                                            ctx.startActivity(intent)
+                                        }
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(Icons.Default.Favorite, contentDescription = null, tint = p.accentAlt, modifier = Modifier.size(20.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(tr.donateTitle, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                                    Text(tr.donateSub, fontSize = 10.5.sp, color = p.textMuted, lineHeight = 13.sp)
+                                }
+                            }
 
 
                         }
@@ -1062,7 +1162,7 @@ private fun ImageTranslateDialog(
                 val res = GeminiMediaClient.translateImage(ctx, apiKey.trim(), uri, targetLangLabel)
                 isLoading = false
                 res.onSuccess { result = it }
-                    .onFailure { errorMsg = it.message ?: "Gagal menerjemahkan gambar." }
+                    .onFailure { errorMsg = it.message ?: tr.imgErrMsg }
             }
         }
     }
@@ -1186,6 +1286,8 @@ private fun VoiceTtsDialog(
     var ttsText by remember { mutableStateOf("") }
     var isGenerating by remember { mutableStateOf(false) }
     var lastWavFile by remember { mutableStateOf<File?>(null) }
+    var isPlayingTts by remember { mutableStateOf(false) }
+    var isWavSaved by remember { mutableStateOf(false) }
     var statusMsg by remember { mutableStateOf<String?>(null) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
@@ -1196,12 +1298,12 @@ private fun VoiceTtsDialog(
             voiceManager.startRecording()
                 .onSuccess {
                     isRecording = true
-                    statusMsg = "Merekam sampel suara..."
+                    statusMsg = tr.ttsRecordingMsg
                     errorMsg = null
                 }
                 .onFailure { errorMsg = it.message }
         } else {
-            errorMsg = "Izin mikrofon diperlukan untuk merekam suara."
+            errorMsg = tr.ttsMicPermError
         }
     }
 
@@ -1304,7 +1406,7 @@ private fun VoiceTtsDialog(
                                     voiceManager.startRecording()
                                         .onSuccess {
                                             isRecording = true
-                                            statusMsg = "Merekam sampel suara..."
+                                            statusMsg = tr.ttsRecordingMsg
                                             errorMsg = null
                                         }
                                         .onFailure { errorMsg = it.message }
@@ -1398,7 +1500,7 @@ private fun VoiceTtsDialog(
                     onClick = {
                         isGenerating = true
                         errorMsg = null
-                        statusMsg = "Menghasilkan audio WAV..."
+                        statusMsg = tr.ttsGeneratingMsg
                         scope.launch {
                             val res = GeminiMediaClient.synthesizeTtsWav(
                                 context = ctx,
@@ -1410,10 +1512,12 @@ private fun VoiceTtsDialog(
                             isGenerating = false
                             res.onSuccess { wav ->
                                 lastWavFile = wav
-                                statusMsg = "Audio siap diputar & diunduh!"
+                                isWavSaved = false
+                                isPlayingTts = false
+                                statusMsg = tr.ttsReadyMsg
                             }.onFailure {
                                 statusMsg = null
-                                errorMsg = it.message ?: "Gagal membuat audio TTS."
+                                errorMsg = it.message ?: tr.ttsGenError
                             }
                         }
                     },
@@ -1435,31 +1539,69 @@ private fun VoiceTtsDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         OutlinedButton(
-                            onClick = { voiceManager.playFile(wav.absolutePath) },
-                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                if (isPlayingTts) {
+                                    voiceManager.stopPlayback()
+                                    isPlayingTts = false
+                                } else {
+                                    isPlayingTts = true
+                                    voiceManager.playFile(wav.absolutePath) {
+                                        isPlayingTts = false
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f).height(42.dp),
                             shape = RoundedCornerShape(10.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, p.accent)
+                            border = androidx.compose.foundation.BorderStroke(1.dp, if (isPlayingTts) Color(0xFFDC2626) else p.accent),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = if (isPlayingTts) Color(0xFFDC2626).copy(alpha = 0.16f) else Color.Transparent
+                            ),
+                            contentPadding = PaddingValues(horizontal = 8.dp)
                         ) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp), tint = p.accent)
+                            Icon(
+                                if (isPlayingTts) Icons.Default.Stop else Icons.Default.PlayArrow,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = if (isPlayingTts) Color(0xFFFCA5A5) else p.accent
+                            )
                             Spacer(Modifier.width(4.dp))
-                            Text(tr.ttsPlay, fontSize = 12.sp, color = p.accent)
+                            Text(
+                                if (isPlayingTts) tr.ttsStopLabel else tr.ttsPlay,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                color = if (isPlayingTts) Color(0xFFFCA5A5) else p.accent
+                            )
                         }
                         Button(
                             onClick = {
                                 GeminiMediaClient.saveWavToMusic(ctx, wav)
                                     .onSuccess { path ->
+                                        isWavSaved = true
                                         Toast.makeText(ctx, "${tr.ttsSavedTo} $path", Toast.LENGTH_LONG).show()
-                                        statusMsg = "Tersimpan: $path"
+                                        statusMsg = "${tr.ttsSavedTo} $path"
                                     }
                                     .onFailure { errorMsg = it.message }
                             },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).height(42.dp),
                             shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981), contentColor = Color.White)
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isWavSaved) Color(0xFF047857) else Color(0xFF10B981),
+                                contentColor = Color.White
+                            ),
+                            contentPadding = PaddingValues(horizontal = 8.dp)
                         ) {
-                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(
+                                if (isWavSaved) Icons.Default.Check else Icons.Default.Download,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
                             Spacer(Modifier.width(4.dp))
-                            Text(tr.ttsDownloadWav, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                if (isWavSaved) tr.ttsSavedBadge else tr.ttsDownloadWav,
+                                fontSize = 11.5.sp,
+                                maxLines = 1,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }
