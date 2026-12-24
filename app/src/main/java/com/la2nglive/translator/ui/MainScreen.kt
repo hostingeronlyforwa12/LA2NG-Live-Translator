@@ -358,7 +358,7 @@ fun MainScreen(
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(tr.settingsTitle, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                                    Text("LA2NG Live v17.1", fontSize = 11.sp, color = p.textMuted)
+                                    Text("LA2NG Live v5.0", fontSize = 11.sp, color = p.textMuted)
                                 }
                                 IconButton(onClick = { scope.launch { drawerState.close() } }) {
                                     Icon(Icons.Default.Close, contentDescription = "Tutup", tint = p.textMuted)

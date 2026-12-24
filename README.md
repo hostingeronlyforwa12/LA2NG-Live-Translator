@@ -1,4 +1,4 @@
-# LA2NG Live — Low Latency Subtitle & Translator (v17.0)
+# LA2NG Live — Low Latency Subtitle & Translator (v5.0)
 
 Aplikasi Android native berbasis **Kotlin & Jetpack Compose** untuk menerjemahkan audio sistem (internal) maupun mikrofon secara *real-time* lewat **Floating Overlay**, lengkap dengan **Terjemah Gambar (OCR)**, **Voice Profile & Text-to-Speech (WAV 24 kHz)**, **Riwayat Transkrip per sesi**, dan **4 bahasa antarmuka (`ID / EN / JA / AR`)**.
 
@@ -88,7 +88,7 @@ Aplikasi Android native berbasis **Kotlin & Jetpack Compose** untuk menerjemahka
 ```text
 ├── .github/workflows/          # Workflow GitHub Actions (build APK otomatis)
 ├── app/
-│   ├── build.gradle.kts        # Konfigurasi Android (compileSdk/targetSdk 35, minSdk 29, v16.0.0)
+│   ├── build.gradle.kts        # Konfigurasi Android (compileSdk/targetSdk 35, minSdk 29, v5.0.0)
 │   └── src/main/
 │       ├── AndroidManifest.xml # Izin overlay, mic, dan FGS mediaProjection|microphone
 │       ├── java/com/la2nglive/translator/
