@@ -1,4 +1,4 @@
-# LA2NG Live — Ultra-Low Latency Subtitle & Translator (v16.0)
+# LA2NG Live — Low Latency Subtitle & Translator (v17.0)
 
 Aplikasi Android native berbasis **Kotlin & Jetpack Compose** untuk menerjemahkan audio sistem (internal) maupun mikrofon secara *real-time* lewat **Floating Overlay**, lengkap dengan **Terjemah Gambar (OCR)**, **Voice Profile & Text-to-Speech (WAV 24 kHz)**, **Riwayat Transkrip per sesi**, dan **4 bahasa antarmuka (`ID / EN / JA / AR`)**.
 
@@ -25,7 +25,7 @@ Aplikasi Android native berbasis **Kotlin & Jetpack Compose** untuk menerjemahka
   - `it` — Italiano (Italian)
   - `ru` — Русский (Russian)
   - `de` — Deutsch (German)
-- **4 Bahasa Antarmuka (UI)** yang menyeluruh: **Bahasa Indonesia (`ID`)**, **English (`EN`)**, **日本語 (`JA`)**, dan **العربية (`AR`)** — dengan tagline `"Ultra-Low Latency Subtitle"` tetap dalam bahasa Inggris.
+- **4 Bahasa Antarmuka (UI)** yang menyeluruh: **Bahasa Indonesia (`ID`)**, **English (`EN`)**, **日本語 (`JA`)**, dan **العربية (`AR`)** — dengan tagline `"Low Latency Subtitle"` tetap dalam bahasa Inggris.
 - **Terjemah Gambar (OCR)**: pilih gambar dari galeri, ekstrak teks & terjemahkan lewat `gemini-2.5-flash`, lalu salin hasilnya.
 - **Voice Profile & Text-to-Speech (TTS)**: rekam atau impor sampel suara lokal (`voice_profiles.json`), pilih karakter suara neural Gemini (`Kore`, `Puck`, `Aoede`, `Charon`, `Fenrir`, `Leda`, `Orus`, `Zephyr`), ubah teks menjadi audio **WAV 24 kHz 16-bit mono**, putar langsung (tombol reaktif `Play` ↔ `Stop`), dan simpan ke `Music/LA2NG/` lewat `MediaStore`.
   > *Catatan teknis:* Gemini REST API standar (`gemini-2.5-flash-preview-tts`) menggunakan suara neural bawaan dan belum mendukung kloning bobot suara mentah (*zero-shot voice cloning*). Rekaman/impor suaramu disimpan sebagai profil lokal yang dipasangkan dengan suara neural Gemini pilihan.
@@ -58,7 +58,7 @@ Aplikasi Android native berbasis **Kotlin & Jetpack Compose** untuk menerjemahka
 | :---: | :---: | :---: |
 | <img src="docs/screenshots/01-home-main.jpg" width="240" alt="Layar Utama"> | <img src="docs/screenshots/02-home-with-api-key.jpg" width="240" alt="API Key Ditampilkan"> | <img src="docs/screenshots/03-connection-and-subtitle-settings.jpg" width="240" alt="Koneksi & Pengaturan Subtitle"> |
 
-- **Layar Utama (`01-home-main.jpg`)**: Header edge-to-edge dengan `statusBarsPadding()`, ikon resmi LA2NG Live, tagline terkunci dalam bahasa Inggris (`Ultra-Low Latency Subtitle`), indikator status (`Off / Standby / Live`), serta dua tombol `Box` berukuran tepat `38dp × 38dp` (Riwayat & **`☰`**) sehingga tidak terpengaruh batas sentuh minimum `48dp` dari Material 3. Kotak API Key disembunyikan secara aman tanpa menghapus nilainya di `SharedPreferences`.
+- **Layar Utama (`01-home-main.jpg`)**: Header edge-to-edge dengan `statusBarsPadding()`, ikon resmi LA2NG Live, tagline terkunci dalam bahasa Inggris (`Low Latency Subtitle`), indikator status (`Off / Standby / Live`), serta dua tombol `Box` berukuran tepat `38dp × 38dp` (Riwayat & **`☰`**) sehingga tidak terpengaruh batas sentuh minimum `48dp` dari Material 3. Kotak API Key disembunyikan secara aman tanpa menghapus nilainya di `SharedPreferences`.
 - **API Key Ditampilkan (`02-home-with-api-key.jpg`)**: `OutlinedTextField` dengan `PasswordVisualTransformation()` yang hanya dirender saat `showApiKeyField == true`. Nilai kunci disimpan lokal di `la2ng_prefs` bila opsi *Remember API Key* aktif.
 - **Koneksi & Pengaturan Subtitle (`03-connection-and-subtitle-settings.jpg`)**: Pengaturan sumber audio (`AudioPlaybackCaptureConfiguration` vs `AudioRecord` mic), dropdown 14 bahasa target termasuk `Indonesian Slang (Gaul)`, toggle *Fast Mode: English & Arabic Only* (menyisipkan instruksi pembatasan bahasa sumber pada setup WebSocket), slider transparansi overlay (`35%–100%`), ukuran font (`10–28 sp`), dan pemilih `SubtitleFontFamily`.
 

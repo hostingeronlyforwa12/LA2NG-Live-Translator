@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import com.la2nglive.translator.model.AiProvider
 import com.la2nglive.translator.model.AppThemeMode
 import com.la2nglive.translator.model.AudioSourceMode
 import com.la2nglive.translator.model.TranslationSettings
@@ -84,9 +85,23 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleLaunchOverlay(settings: TranslationSettings) {
-        if (settings.apiKey.isBlank()) {
-            Toast.makeText(this, "Masukkan Gemini API Key dulu.", Toast.LENGTH_SHORT).show()
-            return
+        when (settings.aiProvider) {
+            AiProvider.GEMINI -> if (settings.apiKey.isBlank()) {
+                Toast.makeText(this, "Masukkan Gemini API Key dulu.", Toast.LENGTH_SHORT).show()
+                return
+            }
+            AiProvider.OPENAI -> if (settings.openAiApiKey.isBlank()) {
+                Toast.makeText(this, "Masukkan ChatGPT (OpenAI) API Key dulu.", Toast.LENGTH_SHORT).show()
+                return
+            }
+            AiProvider.CLAUDE -> if (settings.claudeApiKey.isBlank() || settings.openAiApiKey.isBlank()) {
+                Toast.makeText(
+                    this,
+                    "Mode Live Claude butuh Claude API Key + OpenAI Key (untuk Whisper STT), atau pilih Gemini / ChatGPT.",
+                    Toast.LENGTH_LONG
+                ).show()
+                return
+            }
         }
         pendingSettings = settings
 

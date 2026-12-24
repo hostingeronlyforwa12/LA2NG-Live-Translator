@@ -20,7 +20,9 @@ import com.la2nglive.translator.data.TranscriptHistoryStore
 import com.la2nglive.translator.model.AudioSourceMode
 import com.la2nglive.translator.model.TranscriptItem
 import com.la2nglive.translator.model.TranslationSettings
+import com.la2nglive.translator.model.AiProvider
 import com.la2nglive.translator.network.GeminiLiveTranslateClient
+import com.la2nglive.translator.network.MultiAiMediaClient
 import com.la2nglive.translator.overlay.FloatingOverlayManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -89,6 +91,7 @@ class TranslationForegroundService : Service() {
     private var activeSessionId: String? = null
     @Volatile private var blockedByFastFilter = false
     private var senderJob: Job? = null
+    private var restPcmBuffer = java.io.ByteArrayOutputStream()
 
     // Buffer 25 * 80ms = 2 detik supaya jaringan goyang tidak membuang kata saat bicara cepat
     private val outboundAudio = Channel<ByteArray>(
@@ -237,8 +240,12 @@ class TranslationForegroundService : Service() {
             updateNotification("Live subtitle aktif (${currentSettings.targetLanguageCode.uppercase()})")
         }
         activeSessionId = java.util.UUID.randomUUID().toString()
-        startSenderLoop()
-        connectGemini()
+        if (currentSettings.aiProvider == AiProvider.GEMINI) {
+            startSenderLoop()
+            connectGemini()
+        } else {
+            startRestTranslationLoop()
+        }
     }
 
 
@@ -258,11 +265,81 @@ class TranslationForegroundService : Service() {
                 updateNotification("Live subtitle aktif (${newCode.uppercase()})")
             }
             flushActiveBuffersToHistory()
-            reconnectSoon()
+            if (currentSettings.aiProvider == AiProvider.GEMINI) reconnectSoon()
         } else {
             _statusText.value = "Target: ${newCode.uppercase()} (Standby)"
             overlayManager?.updateStatus("Target ${newCode.uppercase()}")
         }
+    }
+
+    private fun startRestTranslationLoop() {
+        restPcmBuffer = java.io.ByteArrayOutputStream()
+        senderJob?.cancel()
+        _statusText.value = "Live • ${currentSettings.aiProvider.shortLabel}"
+        overlayManager?.updateStatus("Live (${currentSettings.aiProvider.shortLabel})")
+        startAudioCapture()
+
+        val targetBytes = 16_000 * 2 * 2 // ~2.0 detik audio 16kHz 16-bit mono per segmen
+        senderJob = serviceScope.launch {
+            for (chunk in outboundAudio) {
+                if (!userRequestedRunning) break
+                restPcmBuffer.write(chunk)
+                if (restPcmBuffer.size() >= targetBytes) {
+                    val pcm = restPcmBuffer.toByteArray()
+                    restPcmBuffer.reset()
+                    if (isLowEnergySilence(pcm)) continue
+
+                    val whisperRes = MultiAiMediaClient.transcribeWhisper16k(
+                        openAiKey = currentSettings.openAiApiKey.trim(),
+                        pcm16kBytes = pcm
+                    )
+                    val heard = whisperRes.getOrElse { err ->
+                        overlayManager?.updateStatus(err.message?.take(28) ?: "Error STT")
+                        continue
+                    }.trim()
+                    if (heard.isEmpty()) continue
+                    if (currentSettings.englishArabicOnly && containsDisallowedScript(heard)) continue
+
+                    val transRes = MultiAiMediaClient.translateText(
+                        provider = currentSettings.aiProvider,
+                        openAiKey = currentSettings.openAiApiKey.trim(),
+                        claudeKey = currentSettings.claudeApiKey.trim(),
+                        sourceText = heard,
+                        targetLangCode = currentSettings.targetLanguageCode,
+                        enArOnly = currentSettings.englishArabicOnly
+                    )
+                    val translated = transRes.getOrElse { err ->
+                        overlayManager?.updateStatus(err.message?.take(28) ?: "Error AI")
+                        continue
+                    }.trim()
+                    if (translated.isEmpty()) continue
+
+                    inBuffer.clear()
+                    outBuffer.clear()
+                    inBuffer.append(heard)
+                    outBuffer.append(translated)
+                    overlayManager?.updateSubtitles(heard, translated)
+                    flushActiveBuffersToHistory()
+                }
+            }
+        }
+    }
+
+    private fun isLowEnergySilence(pcm: ByteArray): Boolean {
+        var sumSq = 0.0
+        var count = 0
+        var i = 0
+        while (i + 1 < pcm.size) {
+            val lo = pcm[i].toInt() and 0xFF
+            val hi = pcm[i + 1].toInt()
+            val sample = ((hi shl 8) or lo).toShort().toDouble()
+            sumSq += sample * sample
+            count++
+            i += 2
+        }
+        if (count == 0) return true
+        val rms = kotlin.math.sqrt(sumSq / count)
+        return rms < 280.0
     }
 
     private fun startSenderLoop() {

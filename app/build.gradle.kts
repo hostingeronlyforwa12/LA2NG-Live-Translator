@@ -12,8 +12,8 @@ android {
         applicationId = "com.la2nglive.translator"
         minSdk = 29 // Android 10+ required for AudioPlaybackCaptureConfiguration
         targetSdk = 35
-        versionCode = 17
-        versionName = "16.0.1"
+        versionCode = 18
+        versionName = "17.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
