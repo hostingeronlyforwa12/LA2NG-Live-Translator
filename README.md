@@ -9,7 +9,7 @@ Aplikasi Android native berbasis **Kotlin & Jetpack Compose** untuk menerjemahka
 - **Floating Subtitle Overlay Real-Time** (`SYSTEM_ALERT_WINDOW`) yang bisa digeser bebas, dilengkapi tombol **▶ Start / ■ Stop**, pemilih **Bahasa Target** inline (`ID-SLANG ▾`), dan panel pengaturan cepat **`⚙`** langsung di atas layar tanpa keluar dari aplikasi lain.
 - **Mode Audio Fleksibel**: tangkap **Audio Internal** (Android 10+ `AudioPlaybackCaptureConfiguration`) untuk video/game/voice room, atau **Mikrofon** untuk percakapan langsung.
 - **Sinkronisasi Dual-Buffer (Target-Triggered Rollover)**: baris teks asli (`inBuffer`) tidak pernah mereset dirinya sendiri — kedua baris di-flush ke riwayat dan direset bersamaan **hanya saat teks bahasa target (`outBuffer`) mencapai batas halaman** atau melewati jeda kalimat setelah ~72% penuh.
-- **Mode Cepat Inggris & Arab Saja** (*Fast Mode: EN & AR Only*): opsi untuk membatasi deteksi bahasa sumber hanya pada ucapan bahasa Inggris & Arab agar *delay* terjemahan lebih rendah.
+- **Mode Cepat Inggris & Arab Saja** (*Fast Mode: EN & AR Only*): membatasi deteksi bahasa sumber hanya pada ucapan bahasa Inggris & Arab agar *delay* terjemahan lebih rendah.
 - **14 Bahasa Target**:
   - `id` — Bahasa Indonesia
   - `id-slang` — **Indonesian Slang (Gaul)** *(dipetakan ke kode BCP-47 `id` dengan instruksi gaya bahasa kasual sehari-hari)*
@@ -51,41 +51,35 @@ Aplikasi Android native berbasis **Kotlin & Jetpack Compose** untuk menerjemahka
 
 ---
 
-## Galeri Screenshot & Penjelasan Antarmuka
+## Galeri Screenshot & Penjelasan Teknis Antarmuka
 
-### 1. Layar Utama & Konfigurasi Koneksi
-| Layar Utama (API Key Disembunyikan) | Pengaturan Subtitle & Riwayat Ringkas | Layar Utama (API Key Ditampilkan) |
+### 1. Layar Utama, API Key & Konfigurasi Audio
+| Layar Utama (API Key Disembunyikan) | Layar Utama (API Key Ditampilkan) | Koneksi & Pengaturan Subtitle |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/01-home-main.jpg" width="240" alt="Layar Utama"> | <img src="docs/screenshots/02-subtitle-settings-and-history.jpg" width="240" alt="Pengaturan Subtitle"> | <img src="docs/screenshots/10-home-with-api-key.jpg" width="240" alt="API Key Ditampilkan"> |
+| <img src="docs/screenshots/01-home-main.jpg" width="240" alt="Layar Utama"> | <img src="docs/screenshots/02-home-with-api-key.jpg" width="240" alt="API Key Ditampilkan"> | <img src="docs/screenshots/03-connection-and-subtitle-settings.jpg" width="240" alt="Koneksi & Pengaturan Subtitle"> |
 
-- **Layar Utama** (`01-home-main.jpg`): header dengan ikon LA2NG Live, tagline tetap bahasa Inggris (`Ultra-Low Latency Subtitle`), indikator status (`Off / Standby / Live`), tombol Riwayat & Menu **`☰`** yang terpisah rapi (`Box` `38dp × 38dp`), tombol utama **Show Floating Overlay**, pintasan **Image Translate** & **Voice & TTS**, serta pemilih **Internal Audio / Microphone**, **Target Language (`Indonesian Slang (Gaul)`)**, dan **Fast Mode: English & Arabic Only**.
-- **Pengaturan Subtitle & Riwayat Ringkas** (`02-subtitle-settings-and-history.jpg`): kontrol **Show Original Text**, **Echo Target Language**, slider **Overlay Opacity** (35%–100%), **Subtitle Font Size** (10–28 sp), dropdown **Subtitle Font Family**, dan pratinjau riwayat terbaru.
-- **API Key Ditampilkan** (`10-home-with-api-key.jpg`): kotak input API Key hanya muncul bila toggle *Show API Key Field* aktif di drawer pengaturan.
+- **Layar Utama (`01-home-main.jpg`)**: Header edge-to-edge dengan `statusBarsPadding()`, ikon resmi LA2NG Live, tagline terkunci dalam bahasa Inggris (`Ultra-Low Latency Subtitle`), indikator status (`Off / Standby / Live`), serta dua tombol `Box` berukuran tepat `38dp × 38dp` (Riwayat & **`☰`**) sehingga tidak terpengaruh batas sentuh minimum `48dp` dari Material 3. Kotak API Key disembunyikan secara aman tanpa menghapus nilainya di `SharedPreferences`.
+- **API Key Ditampilkan (`02-home-with-api-key.jpg`)**: `OutlinedTextField` dengan `PasswordVisualTransformation()` yang hanya dirender saat `showApiKeyField == true`. Nilai kunci disimpan lokal di `la2ng_prefs` bila opsi *Remember API Key* aktif.
+- **Koneksi & Pengaturan Subtitle (`03-connection-and-subtitle-settings.jpg`)**: Pengaturan sumber audio (`AudioPlaybackCaptureConfiguration` vs `AudioRecord` mic), dropdown 14 bahasa target termasuk `Indonesian Slang (Gaul)`, toggle *Fast Mode: English & Arabic Only* (menyisipkan instruksi pembatasan bahasa sumber pada setup WebSocket), slider transparansi overlay (`35%–100%`), ukuran font (`10–28 sp`), dan pemilih `SubtitleFontFamily`.
 
-### 2. Riwayat Transkrip, Drawer Pengaturan & Panduan
-| Riwayat Transkrip | Drawer Pengaturan (`☰`) | Panduan Penggunaan |
+### 2. Hasil Terjemahan Sinkron, Riwayat & Pengaturan
+| Hasil Terjemahan & Riwayat Ringkas | Dialog Riwayat Transkrip | Drawer Pengaturan (`☰`) |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/03-transcript-history-dialog.jpg" width="240" alt="Riwayat Transkrip"> | <img src="docs/screenshots/04-settings-drawer.jpg" width="240" alt="Drawer Pengaturan"> | <img src="docs/screenshots/05-how-to-use-guide.jpg" width="240" alt="Panduan Penggunaan"> |
+| <img src="docs/screenshots/04-subtitle-appearance-and-live-history.jpg" width="240" alt="Riwayat Ringkas"> | <img src="docs/screenshots/05-transcript-history-dialog.jpg" width="240" alt="Dialog Riwayat Transkrip"> | <img src="docs/screenshots/06-settings-drawer.jpg" width="240" alt="Drawer Pengaturan"> |
 
-- **Riwayat Transkrip** (`03-transcript-history-dialog.jpg`): menampilkan sesi yang tersimpan otomatis (`Start → Stop`), lengkap dengan teks asli & terjemahan. Pada v16.0, judul dialog sudah terlokalkan penuh mengikuti bahasa UI.
-- **Drawer Pengaturan** (`04-settings-drawer.jpg`): panel sisi kanan berisi pilihan **Interface Language (`ID / EN / JA / AR`)**, **App Theme** (*Midnight Cyan*, *Espresso Gold*, *Clean Light*), **Status Notification**, **Remember API Key**, **Show API Key Field**, ditambah **Reset Pengaturan** dan **Dukung Pengembang** di v16.0.
-- **Panduan Penggunaan** (`05-how-to-use-guide.jpg`): langkah ringkas 1–4 dari tempel API Key hingga kontrol overlay & menu **`☰`**.
+- **Hasil Terjemahan & Riwayat Ringkas (`04-subtitle-appearance-and-live-history.jpg`)**: Memperlihatkan sinkronisasi `appendSynced()` di dunia nyata — ucapan asli bahasa Inggris (`19:22:04`) dan terjemahan `Indonesian Slang` tersimpan berpasangan utuh dan hanya di-flush/reset saat buffer bahasa target penuh.
+- **Dialog Riwayat Transkrip (`05-transcript-history-dialog.jpg`)**: Membaca sesi persisten dari `filesDir/la2ng_history.json` (menyaring otomatis sesi kosong `0 baris`). Judul dialog, pesan kosong, dan tombol aksi sudah sepenuhnya mengikuti `UiStrings` bahasa UI aktif (`EN` pada tangkapan layar ini).
+- **Drawer Pengaturan (`06-settings-drawer.jpg`)**: Panel sisi kanan (`ModalDrawerSheet`) dengan `statusBarsPadding()` & `navigationBarsPadding()` untuk memilih **Interface Language (`ID / EN / JA / AR`)**, **App Theme** (*Midnight Cyan*, *Espresso Gold*, *Clean Light*), **Status Notification**, **Remember API Key**, **Show API Key Field**, **Reset Settings** (dengan konfirmasi & tetap menjaga API Key), serta **Support Developer** (membuka halaman dukungan eksternal lewat `Intent.ACTION_VIEW` tanpa menampilkan URL mentah).
 
-### 3. Voice Profile & Text-to-Speech (TTS)
-| Input Profil & Teks TTS | Audio Siap Diputar & Diunduh |
-| :---: | :---: |
-| <img src="docs/screenshots/06-voice-tts-input.jpg" width="240" alt="Input Voice & TTS"> | <img src="docs/screenshots/07-voice-tts-generated.jpg" width="240" alt="Hasil Voice & TTS"> |
+### 3. Panduan, Image Translate, Voice & TTS, serta Floating Overlay
+| Panduan Penggunaan | Image Translate (OCR) | Voice & TTS | Floating Overlay (`⚙`) |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/07-how-to-use-guide.jpg" width="200" alt="Panduan"> | <img src="docs/screenshots/08-image-translate-dialog.jpg" width="200" alt="Image Translate"> | <img src="docs/screenshots/09-voice-tts-dialog.jpg" width="200" alt="Voice & TTS"> | <img src="docs/screenshots/10-overlay-settings-panel.jpg" width="200" alt="Panel Overlay"> |
 
-- **Input Profil & Teks TTS** (`06-voice-tts-input.jpg`): pilih karakter suara neural Gemini, rekam atau impor sampel suara lokal, ketik teks, lalu tekan **Generate TTS Audio**.
-- **Hasil Voice & TTS** (`07-voice-tts-generated.jpg`): pada v16.0, tombol **Play** bereaksi menjadi **Stop** saat audio diputar (dan otomatis kembali saat selesai), tombol **Download WAV** berubah menjadi **Tersimpan! ✓** setelah disimpan ke `Music/LA2NG/`, dan label status mengikuti bahasa UI aktif.
-
-### 4. Floating Overlay (Standby & Panel Pengaturan Inline)
-| Overlay Mode Standby | Panel Pengaturan Overlay (`⚙`) |
-| :---: | :---: |
-| <img src="docs/screenshots/08-overlay-standby.jpg" width="240" alt="Overlay Standby"> | <img src="docs/screenshots/09-overlay-settings-panel.jpg" width="240" alt="Panel Pengaturan Overlay"> |
-
-- **Overlay Mode Standby** (`08-overlay-standby.jpg`): tampilan ramping saat menunggu audio dengan badge bahasa target (`ID-SLANG ▾`), tombol **▶ Start**, ikon **`⚙`**, dan **`✕`**.
-- **Panel Pengaturan Overlay** (`09-overlay-settings-panel.jpg`): pengaturan *real-time* langsung di atas layar untuk **Echo Bahasa Target**, **Hanya EN & AR (Cepat)**, **Transparansi Overlay**, **Ukuran Font Subtitle**, dan **Jenis Font Subtitle**.
+- **Panduan Penggunaan (`07-how-to-use-guide.jpg`)**: Dialog langkah 1–4 yang terlokalkan untuk alur awal penggunaan (API Key → izin overlay/audio → kontrol `▶ Start / ■ Stop` di layar → menu `☰`).
+- **Image Translate (`08-image-translate-dialog.jpg`)**: Menggunakan `ActivityResultContracts.GetContent("image/*")`, gambar dikompres/di-resize maks `1600px` JPEG di `GeminiMediaClient.encodeUriToJpeg()` lalu dikirim ke `gemini-2.5-flash:generateContent` dengan format keluaran terstruktur `ORIGINAL:` dan `TRANSLATION:`.
+- **Voice & TTS (`09-voice-tts-dialog.jpg`)**: Manajemen profil suara lokal (`VoiceProfileManager`, AAC `.m4a` 24 kHz / 96 kbps) yang dipasangkan dengan karakter suara neural Gemini (`Kore`, `Puck`, `Aoede`, `Charon`, `Fenrir`, `Leda`, `Orus`, `Zephyr`). Audio dihasilkan lewat `gemini-2.5-flash-preview-tts:generateContent` (`temperature: 1.0`) lalu dibungkus header RIFF/WAVE 44-byte (24 kHz 16-bit mono). Tombol **Play** berubah reaktif menjadi **Stop** saat diputar, dan **Download WAV** satu baris rapi yang berubah menjadi **Saved! ✓** setelah disimpan ke `Music/LA2NG/` via `MediaStore`.
+- **Floating Overlay (`10-overlay-settings-panel.jpg`)**: Jendela `TYPE_APPLICATION_OVERLAY` dengan flag `FLAG_NOT_FOCUSABLE | FLAG_LAYOUT_IN_SCREEN` yang dapat diseret bebas. Tombol **`⚙`** membuka panel inline (tanpa `PopupMenu` agar bebas `BadTokenException`) untuk mengubah **Echo Bahasa Target**, **Hanya EN & AR (Cepat)**, **Transparansi Overlay**, **Ukuran Font Subtitle**, dan **Jenis Font Subtitle** secara *real-time* sekaligus menyimpannya ke `SharedPreferences`.
 
 ---
 
@@ -107,7 +101,7 @@ Aplikasi Android native berbasis **Kotlin & Jetpack Compose** untuk menerjemahka
 │       │   ├── service/        # TranslationForegroundService
 │       │   └── ui/             # MainScreen, Theme
 │       └── res/                # Logo & icon LA2NG Live
-├── docs/screenshots/           # 10 screenshot dokumentasi UI
+├── docs/screenshots/           # 10 screenshot dokumentasi UI terbaru
 └── README.md
 ```
 
