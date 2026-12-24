@@ -75,7 +75,6 @@ import androidx.compose.ui.unit.sp
 import com.la2nglive.translator.R
 import com.la2nglive.translator.data.TranscriptHistoryStore
 import com.la2nglive.translator.data.TranscriptSession
-import com.la2nglive.translator.model.AiProvider
 import com.la2nglive.translator.model.AppThemeMode
 import com.la2nglive.translator.model.AudioSourceMode
 import com.la2nglive.translator.model.SubtitleFontFamily
@@ -87,7 +86,6 @@ import com.la2nglive.translator.model.TranslationSettings
 import com.la2nglive.translator.model.UiLanguage
 import com.la2nglive.translator.model.stringsFor
 import com.la2nglive.translator.network.GeminiMediaClient
-import com.la2nglive.translator.network.MultiAiMediaClient
 import com.la2nglive.translator.network.ImageTranslationResult
 import kotlinx.coroutines.launch
 import java.io.File
@@ -117,13 +115,7 @@ fun MainScreen(
 
     var rememberKey by remember { mutableStateOf(prefs.getBoolean("remember_key", true)) }
     var showApiKeyField by remember { mutableStateOf(prefs.getBoolean("show_api_key_field", true)) }
-    val savedProviderName = prefs.getString("ai_provider", AiProvider.GEMINI.name)
-    var aiProvider by remember {
-        mutableStateOf(AiProvider.entries.firstOrNull { it.name == savedProviderName } ?: AiProvider.GEMINI)
-    }
     var apiKey by remember { mutableStateOf(if (rememberKey) prefs.getString("api_key", "") ?: "" else "") }
-    var openAiApiKey by remember { mutableStateOf(if (rememberKey) prefs.getString("openai_api_key", "") ?: "" else "") }
-    var claudeApiKey by remember { mutableStateOf(if (rememberKey) prefs.getString("claude_api_key", "") ?: "" else "") }
     var targetLang by remember { mutableStateOf(prefs.getString("target_lang", "id") ?: "id") }
     var sourceMode by remember { mutableStateOf(AudioSourceMode.INTERNAL_AUDIO) }
     var showOriginal by remember { mutableStateOf(prefs.getBoolean("show_original", true)) }
@@ -271,10 +263,7 @@ fun MainScreen(
     if (showImageDialog) {
         val targetLabel = SupportedOptions.languages.firstOrNull { it.code == targetLang }?.label ?: targetLang
         ImageTranslateDialog(
-            aiProvider = aiProvider,
-            geminiKey = apiKey,
-            openAiKey = openAiApiKey,
-            claudeKey = claudeApiKey,
+            apiKey = apiKey,
             targetLangLabel = targetLabel,
             tr = tr,
             onDismiss = { showImageDialog = false }
@@ -283,9 +272,7 @@ fun MainScreen(
 
     if (showVoiceTtsDialog) {
         VoiceTtsDialog(
-            aiProvider = aiProvider,
-            geminiKey = apiKey,
-            openAiKey = openAiApiKey,
+            apiKey = apiKey,
             tr = tr,
             onDismiss = { showVoiceTtsDialog = false }
         )
@@ -309,19 +296,11 @@ fun MainScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val savedGemini = if (rememberKey) apiKey else ""
-                    val savedOpenAi = if (rememberKey) openAiApiKey else ""
-                    val savedClaude = if (rememberKey) claudeApiKey else ""
+                    val savedKey = if (rememberKey) apiKey else ""
                     prefs.edit().clear().apply()
-                    if (rememberKey) {
-                        prefs.edit()
-                            .putBoolean("remember_key", true)
-                            .putString("api_key", savedGemini)
-                            .putString("openai_api_key", savedOpenAi)
-                            .putString("claude_api_key", savedClaude)
-                            .apply()
+                    if (rememberKey && savedKey.isNotBlank()) {
+                        prefs.edit().putBoolean("remember_key", true).putString("api_key", savedKey).apply()
                     }
-                    aiProvider = AiProvider.GEMINI
                     uiLanguage = UiLanguage.ID
                     onThemeChange(AppThemeMode.MIDNIGHT_CYAN)
                     targetLang = "id"
@@ -379,7 +358,7 @@ fun MainScreen(
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(tr.settingsTitle, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                                    Text("LA2NG Live v17.0", fontSize = 11.sp, color = p.textMuted)
+                                    Text("LA2NG Live v17.1", fontSize = 11.sp, color = p.textMuted)
                                 }
                                 IconButton(onClick = { scope.launch { drawerState.close() } }) {
                                     Icon(Icons.Default.Close, contentDescription = "Tutup", tint = p.textMuted)
@@ -476,8 +455,8 @@ fun MainScreen(
                                 onCheckedChange = {
                                     rememberKey = it
                                     prefs.edit().putBoolean("remember_key", it).apply()
-                                    if (!it) prefs.edit().remove("api_key").remove("openai_api_key").remove("claude_api_key").apply()
-                                    else prefs.edit().putString("api_key", apiKey).putString("openai_api_key", openAiApiKey).putString("claude_api_key", claudeApiKey).apply()
+                                    if (!it) prefs.edit().remove("api_key").apply()
+                                    else prefs.edit().putString("api_key", apiKey).apply()
                                 }
                             )
                             SettingSwitchRow(
@@ -734,10 +713,7 @@ fun MainScreen(
                                 if (rememberKey) prefs.edit().putString("api_key", apiKey).apply()
                                 onShowOverlayClick(
                                     TranslationSettings(
-                                        aiProvider = aiProvider,
                                         apiKey = apiKey,
-                                        openAiApiKey = openAiApiKey,
-                                        claudeApiKey = claudeApiKey,
                                         targetLanguageCode = targetLang,
                                         echoTargetLanguage = echoTarget,
                                         englishArabicOnly = enArOnly,
@@ -836,36 +812,6 @@ fun MainScreen(
                     ) {
                         SectionLabel(Icons.Default.Key, tr.connSection)
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            AiProvider.entries.forEach { prov ->
-                                val selected = aiProvider == prov
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(if (selected) p.accent.copy(alpha = 0.2f) else p.surfaceHigh)
-                                        .border(1.dp, if (selected) p.accent else p.border, RoundedCornerShape(10.dp))
-                                        .clickable {
-                                            aiProvider = prov
-                                            prefs.edit().putString("ai_provider", prov.name).apply()
-                                        }
-                                        .padding(vertical = 8.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = prov.shortLabel,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (selected) p.accent else p.textPrimary,
-                                        maxLines = 1
-                                    )
-                                }
-                            }
-                        }
-
                         if (showApiKeyField) {
                             OutlinedTextField(
                                 value = apiKey,
@@ -873,34 +819,8 @@ fun MainScreen(
                                     apiKey = it
                                     if (rememberKey) prefs.edit().putString("api_key", it).apply()
                                 },
-                                label = { Text("Gemini API Key" + if (aiProvider == AiProvider.GEMINI) " • Aktif" else "", fontSize = 12.sp) },
-                                leadingIcon = { Icon(Icons.Default.Key, contentDescription = null, tint = if (aiProvider == AiProvider.GEMINI) p.accent else p.textMuted, modifier = Modifier.size(18.dp)) },
-                                visualTransformation = PasswordVisualTransformation(),
-                                singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            OutlinedTextField(
-                                value = openAiApiKey,
-                                onValueChange = {
-                                    openAiApiKey = it
-                                    if (rememberKey) prefs.edit().putString("openai_api_key", it).apply()
-                                },
-                                label = { Text("ChatGPT (OpenAI) API Key" + if (aiProvider == AiProvider.OPENAI) " • Aktif" else "", fontSize = 12.sp) },
-                                leadingIcon = { Icon(Icons.Default.Key, contentDescription = null, tint = if (aiProvider == AiProvider.OPENAI) p.accent else p.textMuted, modifier = Modifier.size(18.dp)) },
-                                visualTransformation = PasswordVisualTransformation(),
-                                singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            OutlinedTextField(
-                                value = claudeApiKey,
-                                onValueChange = {
-                                    claudeApiKey = it
-                                    if (rememberKey) prefs.edit().putString("claude_api_key", it).apply()
-                                },
-                                label = { Text("Claude (Anthropic) API Key" + if (aiProvider == AiProvider.CLAUDE) " • Aktif" else "", fontSize = 12.sp) },
-                                leadingIcon = { Icon(Icons.Default.Key, contentDescription = null, tint = if (aiProvider == AiProvider.CLAUDE) p.accent else p.textMuted, modifier = Modifier.size(18.dp)) },
+                                label = { Text(tr.apiKeyLabel, fontSize = 12.sp) },
+                                leadingIcon = { Icon(Icons.Default.Key, contentDescription = null, tint = p.accent, modifier = Modifier.size(18.dp)) },
                                 visualTransformation = PasswordVisualTransformation(),
                                 singleLine = true,
                                 shape = RoundedCornerShape(12.dp),
@@ -1217,10 +1137,7 @@ private fun GuideStep(icon: ImageVector, title: String, desc: String) {
 
 @Composable
 private fun ImageTranslateDialog(
-    aiProvider: AiProvider,
-    geminiKey: String,
-    openAiKey: String,
-    claudeKey: String,
+    apiKey: String,
     targetLangLabel: String,
     tr: com.la2nglive.translator.model.UiStrings,
     onDismiss: () -> Unit
@@ -1242,7 +1159,7 @@ private fun ImageTranslateDialog(
             result = null
             isLoading = true
             scope.launch {
-                val res = MultiAiMediaClient.translateImage(ctx, aiProvider, geminiKey.trim(), openAiKey.trim(), claudeKey.trim(), uri, targetLangLabel)
+                val res = GeminiMediaClient.translateImage(ctx, apiKey.trim(), uri, targetLangLabel)
                 isLoading = false
                 res.onSuccess { result = it }
                     .onFailure { errorMsg = it.message ?: tr.imgErrMsg }
@@ -1348,9 +1265,7 @@ private fun ImageTranslateDialog(
 
 @Composable
 private fun VoiceTtsDialog(
-    aiProvider: AiProvider,
-    geminiKey: String,
-    openAiKey: String,
+    apiKey: String,
     tr: com.la2nglive.translator.model.UiStrings,
     onDismiss: () -> Unit
 ) {
@@ -1366,8 +1281,7 @@ private fun VoiceTtsDialog(
     var profiles by remember { mutableStateOf(voiceManager.loadProfiles()) }
     var selectedProfile by remember { mutableStateOf<VoiceProfile?>(profiles.firstOrNull()) }
     var profileName by remember { mutableStateOf("") }
-    val availableVoices = if (aiProvider == AiProvider.OPENAI) MultiAiMediaClient.openAiVoices else GeminiMediaClient.geminiVoices
-    var selectedVoice by remember(aiProvider) { mutableStateOf(availableVoices.first()) }
+    var selectedVoice by remember { mutableStateOf(GeminiMediaClient.geminiVoices.first()) }
     var isRecording by remember { mutableStateOf(false) }
     var ttsText by remember { mutableStateOf("") }
     var isGenerating by remember { mutableStateOf(false) }
@@ -1454,7 +1368,7 @@ private fun VoiceTtsDialog(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    availableVoices.forEach { v ->
+                    GeminiMediaClient.geminiVoices.forEach { v ->
                         val active = selectedVoice == v
                         Box(
                             modifier = Modifier
@@ -1588,11 +1502,9 @@ private fun VoiceTtsDialog(
                         errorMsg = null
                         statusMsg = tr.ttsGeneratingMsg
                         scope.launch {
-                            val res = MultiAiMediaClient.synthesizeTtsWav(
+                            val res = GeminiMediaClient.synthesizeTtsWav(
                                 context = ctx,
-                                provider = aiProvider,
-                                geminiKey = geminiKey.trim(),
-                                openAiKey = openAiKey.trim(),
+                                apiKey = apiKey.trim(),
                                 text = ttsText,
                                 voiceName = selectedVoice,
                                 styleNote = selectedProfile?.styleHint.orEmpty()

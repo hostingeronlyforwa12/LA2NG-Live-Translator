@@ -45,7 +45,7 @@ jobs:
       - name: Rename APK
         run: |
           VERSION="${GITHUB_REF_NAME}"
-          if [[ "$VERSION" != v* ]]; then VERSION="v17.0.0"; fi
+          if [[ "$VERSION" != v* ]]; then VERSION="v17.0.1"; fi
           cp app/build/outputs/apk/release/app-release.apk "LA2NG-Live-${VERSION}.apk"
           echo "APK_FILE=LA2NG-Live-${VERSION}.apk" >> "$GITHUB_ENV"
 

@@ -2,12 +2,6 @@ package com.la2nglive.translator.model
 
 import java.io.Serializable
 
-enum class AiProvider(val label: String, val shortLabel: String) {
-    GEMINI("Gemini", "Gemini"),
-    OPENAI("ChatGPT (OpenAI)", "ChatGPT"),
-    CLAUDE("Claude (Anthropic)", "Claude")
-}
-
 enum class AudioSourceMode(val label: String) {
     INTERNAL_AUDIO("Audio Internal"),
     MICROPHONE("Mikrofon")
@@ -53,10 +47,7 @@ object SupportedOptions {
 }
 
 data class TranslationSettings(
-    val aiProvider: AiProvider = AiProvider.GEMINI,
     val apiKey: String = "",
-    val openAiApiKey: String = "",
-    val claudeApiKey: String = "",
     val targetLanguageCode: String = "id",
     val echoTargetLanguage: Boolean = false,
     val englishArabicOnly: Boolean = false,
