@@ -131,7 +131,7 @@ class GeminiLiveTranslateClient(
         }
         if (settings.englishArabicOnly) {
             instructionParts.add(
-                "Mode latensi rendah: fokus dan terjemahkan HANYA ucapan berbahasa Inggris (English) dan Bahasa Arab (Arabic). Abaikan bahasa lain untuk meminimalkan jeda."
+                "STRICT FILTER: ONLY transcribe and translate spoken English or Arabic. If the speaker uses ANY other language (Indonesian, Japanese, Korean, Chinese, Spanish, French, Russian, Thai, etc.), output NOTHING and remain completely silent. Keep valid translations ultra-short for minimum latency."
             )
         }
         val finalInstruction = instructionParts.joinToString(" ")

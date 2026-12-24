@@ -87,6 +87,7 @@ class TranslationForegroundService : Service() {
     private var overlayManager: FloatingOverlayManager? = null
     private lateinit var historyStore: TranscriptHistoryStore
     private var activeSessionId: String? = null
+    @Volatile private var blockedByFastFilter = false
     private var senderJob: Job? = null
 
     // Buffer 25 * 80ms = 2 detik supaya jaringan goyang tidak membuang kata saat bicara cepat
@@ -286,6 +287,14 @@ class TranslationForegroundService : Service() {
                 startAudioCapture()
             },
             onInputTranscript = { chunk ->
+                if (currentSettings.englishArabicOnly && containsDisallowedScript(chunk)) {
+                    blockedByFastFilter = true
+                    inBuffer.clear()
+                    outBuffer.clear()
+                    overlayManager?.updateSubtitles("", "")
+                    return@GeminiLiveTranslateClient
+                }
+                blockedByFastFilter = false
                 appendSynced(inBuffer, chunk, MAX_PAGE_ORIG_CHARS, isInput = true)
                 overlayManager?.updateSubtitles(
                     tidySubtitle(inBuffer.toString()),
@@ -293,6 +302,9 @@ class TranslationForegroundService : Service() {
                 )
             },
             onOutputTranscript = { chunk ->
+                if (currentSettings.englishArabicOnly && blockedByFastFilter) {
+                    return@GeminiLiveTranslateClient
+                }
                 appendSynced(outBuffer, chunk, MAX_PAGE_TRANS_CHARS, isInput = false)
                 overlayManager?.updateSubtitles(
                     tidySubtitle(inBuffer.toString()),
@@ -383,7 +395,32 @@ class TranslationForegroundService : Service() {
         mediaProjection = null
     }
 
+    private fun containsDisallowedScript(text: String): Boolean {
+        for (ch in text) {
+            val block = Character.UnicodeBlock.of(ch) ?: continue
+            val isAllowed = block == Character.UnicodeBlock.BASIC_LATIN ||
+                block == Character.UnicodeBlock.LATIN_1_SUPPLEMENT ||
+                block == Character.UnicodeBlock.GENERAL_PUNCTUATION ||
+                block == Character.UnicodeBlock.ARABIC ||
+                block == Character.UnicodeBlock.ARABIC_SUPPLEMENT ||
+                block == Character.UnicodeBlock.ARABIC_EXTENDED_A ||
+                block == Character.UnicodeBlock.ARABIC_PRESENTATION_FORMS_A ||
+                block == Character.UnicodeBlock.ARABIC_PRESENTATION_FORMS_B ||
+                ch.isWhitespace()
+            if (!isAllowed && ch.isLetter()) {
+                return true
+            }
+        }
+        return false
+    }
+
     private fun flushActiveBuffersToHistory() {
+        if (currentSettings.englishArabicOnly && blockedByFastFilter) {
+            inBuffer.clear()
+            outBuffer.clear()
+            blockedByFastFilter = false
+            return
+        }
         val orig = tidySubtitle(inBuffer.toString())
         val trans = tidySubtitle(outBuffer.toString())
         if (orig.isNotEmpty() || trans.isNotEmpty()) {

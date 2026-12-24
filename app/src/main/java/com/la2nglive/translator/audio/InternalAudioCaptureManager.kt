@@ -27,8 +27,8 @@ class InternalAudioCaptureManager(
         const val SAMPLE_RATE_HZ = 16_000
         const val CHANNEL_CONFIG = AudioFormat.CHANNEL_IN_MONO
         const val AUDIO_FORMAT = AudioFormat.ENCODING_PCM_16BIT
-        // 16,000 samples/s * 2 bytes/sample * 0.08s = 2,560 bytes (80ms sweet-spot: cepat & tidak skip kata)
-        const val CHUNK_SIZE_BYTES = 2_560
+        // 16,000 samples/s * 2 bytes/sample * 0.04s = 1,280 bytes (40ms ultra-low latency)
+        const val CHUNK_SIZE_BYTES = 1_280
     }
 
     private var audioRecord: AudioRecord? = null
